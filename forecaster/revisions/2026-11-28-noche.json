@@ -1,0 +1,23 @@
+[
+ {
+  "market_id": "814613",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.15,
+  "p_yes_revisada": 0.03,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "KMT 11, DPP 10, independiente 1",
+  "novedades": "28-29/11: recuento casi final da KMT 11 y DPP 10 jefaturas (Yunlin para el DPP por 173 votos; Hualien para el KMT por 357, con pedido de verificacion).",
+  "razonamiento": "Con el conteo final el DPP no supera al KMT; solo un vuelco en Hualien empataria 10-10, que tampoco da mas jefaturas al DPP.",
+  "fuentes": [
+   {
+    "url": "https://focustaiwan.tw/politics/202611290003",
+    "tipo": "noticia"
+   },
+   {
+    "url": "https://www.taipeitimes.com/News/front/archives/2026/11/29/2003868572",
+    "tipo": "noticia"
+   }
+  ]
+ }
+]

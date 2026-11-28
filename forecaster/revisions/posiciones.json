@@ -133,13 +133,6 @@
   "compras": 1
  },
  {
-  "market_id": "3580933",
-  "side": "SI",
-  "nombre": "Taipei: gana Shen",
-  "resuelve": "2026-11-28",
-  "compras": 1
- },
- {
   "market_id": "1107878",
   "side": "SI",
   "nombre": "EE.UU. invade Cuba en 2026",
@@ -186,13 +179,6 @@
   "side": "NO",
   "nombre": "Waymo en 12-15 ciudades el 31/12",
   "resuelve": "2026-12-31",
-  "compras": 1
- },
- {
-  "market_id": "3580932",
-  "side": "NO",
-  "nombre": "Taipei: gana Chiang",
-  "resuelve": "2026-11-28",
   "compras": 1
  },
  {
@@ -340,13 +326,6 @@
   "side": "SI",
   "nombre": "Valuación de Anthropic baja a US$800 mil millones",
   "resuelve": "2027-01-05",
-  "compras": 1
- },
- {
-  "market_id": "3581102",
-  "side": "SI",
-  "nombre": "Huang Shih-chieh gana Taoyuan",
-  "resuelve": "2026-11-29",
   "compras": 1
  },
  {
@@ -525,31 +504,10 @@
   "compras": 1
  },
  {
-  "market_id": "3581389",
-  "side": "SI",
-  "nombre": "Ho Hsin-chun gana Taichung",
-  "resuelve": "2026-11-29",
-  "compras": 1
- },
- {
   "market_id": "6977509",
   "side": "SI",
   "nombre": "Jensen Huang se une a otra empresa antes del 31/12",
   "resuelve": "2027-01-01",
-  "compras": 1
- },
- {
-  "market_id": "3581450",
-  "side": "NO",
-  "nombre": "Lai Jui-lung gana Kaohsiung",
-  "resuelve": "2026-11-29",
-  "compras": 1
- },
- {
-  "market_id": "3581572",
-  "side": "SI",
-  "nombre": "Hsu Hsin-ying gana el condado de Hsinchu",
-  "resuelve": "2026-11-29",
   "compras": 1
  },
  {
@@ -602,24 +560,10 @@
   "compras": 1
  },
  {
-  "market_id": "3581626",
-  "side": "NO",
-  "nombre": "Ann Kao gana la alcaldía de Hsinchu City",
-  "resuelve": "2026-11-29",
-  "compras": 1
- },
- {
   "market_id": "6029656",
   "side": "NO",
   "nombre": "PSOE gana más escaños en Cáceres (29/11)",
   "resuelve": "2026-11-30",
-  "compras": 1
- },
- {
-  "market_id": "6617895",
-  "side": "NO",
-  "nombre": "DPP gana Taipei y Nuevo Taipei",
-  "resuelve": "2026-11-29",
   "compras": 1
  },
  {
