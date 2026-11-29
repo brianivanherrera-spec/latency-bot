@@ -1,0 +1,291 @@
+[
+ {
+  "market_id": "2647846",
+  "p_yes": 0.02,
+  "confidence": "high",
+  "reasoning": "No hay acuerdo final EE.UU.-Iran: bloqueo activo y disparos del 28/11. Un respaldo del Consejo de Seguridad antes del 31/12 requeriria el acuerdo y la votacion en un mes.",
+  "key_uncertainties": [
+   "ninguna"
+  ],
+  "sources": [
+   "https://euronews.com/2026/11/28/us-military-fires-at-a-ship-that-violated-blockade-of-iranian-ports"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "2749382",
+  "p_yes": 0.02,
+  "confidence": "high",
+  "reasoning": "No hay tropas de la OTAN o la UE combatiendo en Ucrania; las charlas de Abu Dabi (11/11) solo lograron un canje de prisioneros.",
+  "key_uncertainties": [
+   "regla: que cuenta como combate"
+  ],
+  "sources": [
+   "https://www.washingtonpost.com/world/2026/11/11/russia-ukraine-agree-prisoner-swap-little-else-us-mediated-talks/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "2750319",
+  "p_yes": 0.38,
+  "confidence": "low",
+  "reasoning": "No conozco la lista; si incluye a Netanyahu, Eisenkot busca jurar un gobierno antes del 6/12 (p~0,55). Sanchez seguiria en funciones aunque pierda hoy.",
+  "key_uncertainties": [
+   "regla: lista desconocida",
+   "voto de confianza en Israel"
+  ],
+  "sources": [
+   "https://www.timesofisrael.com/eisenkot-said-planning-vote-on-new-government-before-mandate-ends-even-without-majority/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "3215012",
+  "p_yes": 0.65,
+  "confidence": "low",
+  "reasoning": "El rango es 3,75-4,00%; la suba del 9/12 es casi segura (Waller, actas de octubre). Para 2027 se espera una suba antes del verano, no necesariamente en enero.",
+  "key_uncertainties": [
+   "dato de inflacion de diciembre",
+   "una suba de 50 pb en diciembre cambiaria el ritmo"
+  ],
+  "sources": [
+   "https://www.cnbc.com/2026/11/10/fed-governor-waller-sees-december-hike-likely.html",
+   "https://www.forbes.com/sites/simonmoore/2026/11/09/what-to-expect-from-the-feds-december-meeting/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "3215013",
+  "p_yes": 0.32,
+  "confidence": "low",
+  "reasoning": "Complemento: suba de 25 pb en enero si la inflacion (PCE 3,8% en octubre) sigue alta.",
+  "key_uncertainties": [
+   "regla: 50 pb cuenta en otro tramo"
+  ],
+  "sources": [
+   "https://www.cnbc.com/2026/11/10/fed-governor-waller-sees-december-hike-likely.html",
+   "https://www.forbes.com/sites/simonmoore/2026/11/09/what-to-expect-from-the-feds-december-meeting/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "4412321",
+  "p_yes": 0.5,
+  "confidence": "low",
+  "reasoning": "La prueba de Riemann de Alpoge (con Claude) fue certificada en Lean por la comunidad y un mercado de verificacion ya resolvio SI, pero Anthropic no hizo anuncio oficial; la regla exige anuncio del laboratorio o representante oficial.",
+  "key_uncertainties": [
+   "regla: si el anuncio personal de un investigador de Anthropic cuenta"
+  ],
+  "sources": [
+   "https://www.scientificamerican.com/article/anthropic-mathematician-claims-to-prove-riemann-hypothesis-most-famous-problem-in-all-of-math/",
+   "https://www.tomshardware.com/tech-industry/artificial-intelligence/anthropic-mathematician-claims-to-have-solved-167-year-old-math-problem-with-claude-riemann-hypothesis-proof-allegedly-discovered-but-remains-unconfirmed"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "4418549",
+  "p_yes": 0.5,
+  "confidence": "low",
+  "reasoning": "Mismo cuadro: prueba verificada en Lean sin comunicado oficial de Anthropic (al 29/11).",
+  "key_uncertainties": [
+   "regla: representante oficial",
+   "un comunicado de Anthropic la pondria en >=0,90"
+  ],
+  "sources": [
+   "https://www.scientificamerican.com/article/anthropic-mathematician-claims-to-prove-riemann-hypothesis-most-famous-problem-in-all-of-math/",
+   "https://www.tomshardware.com/tech-industry/artificial-intelligence/anthropic-mathematician-claims-to-have-solved-167-year-old-math-problem-with-claude-riemann-hypothesis-proof-allegedly-discovered-but-remains-unconfirmed"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "4418561",
+  "p_yes": 0.01,
+  "confidence": "high",
+  "reasoning": "No hay anuncios sobre la conjetura de Beal.",
+  "key_uncertainties": [
+   "ninguna"
+  ],
+  "sources": [
+   "https://www.scientificamerican.com/article/anthropic-mathematician-claims-to-prove-riemann-hypothesis-most-famous-problem-in-all-of-math/",
+   "https://www.tomshardware.com/tech-industry/artificial-intelligence/anthropic-mathematician-claims-to-have-solved-167-year-old-math-problem-with-claude-riemann-hypothesis-proof-allegedly-discovered-but-remains-unconfirmed"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "5154351",
+  "p_yes": 0.3,
+  "confidence": "low",
+  "reasoning": "Octubre fue pausa (con disidencias a favor de subir); diciembre suba casi segura; enero suba ~0,32.",
+  "key_uncertainties": [
+   "ritmo de subas en 2027"
+  ],
+  "sources": [
+   "https://www.cnbc.com/2026/11/10/fed-governor-waller-sees-december-hike-likely.html",
+   "https://www.forbes.com/sites/simonmoore/2026/11/09/what-to-expect-from-the-feds-december-meeting/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "678748",
+  "p_yes": 0.45,
+  "confidence": "low",
+  "reasoning": "Ataques israelies confirmados en 2026: Iran, Libano y Gaza; Siria y Yemen probables (ataque en el sur de Siria por choques drusos; hutíes se sumaron al intercambio de junio). Cinco paises depende de como cuente Gaza.",
+  "key_uncertainties": [
+   "regla: si Gaza/Palestina cuenta como pais",
+   "nota: una pagina de cuotas aparecio en la busqueda; ignorada"
+  ],
+  "sources": [
+   "https://arabamericannews.com/2026/11/27/middle-east-roundup-israeli-strikes-on-lebanon-and-gaza-saudi-houthi-fighting-and-u-s-iran-tensions/",
+   "https://en.wikipedia.org/wiki/2026_Israeli_strikes_on_Iran"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "678749",
+  "p_yes": 0.12,
+  "confidence": "low",
+  "reasoning": "Seis paises requeriria Iran, Libano, Gaza, Siria, Yemen y otro mas (Irak o Qatar no confirmados).",
+  "key_uncertainties": [
+   "regla: conteo de paises"
+  ],
+  "sources": [
+   "https://en.wikipedia.org/wiki/2026_Lebanon_war"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "6831497",
+  "p_yes": 0.2,
+  "confidence": "low",
+  "reasoning": "Exige 14 dias continuos sin ataques EE.UU.-Iran antes del 31/12; al 28/11 EE.UU. disparo contra un buque que violo el bloqueo e Iran mantiene Hormuz cerrado. Qatar media.",
+  "key_uncertainties": [
+   "un acuerdo rapido via Qatar"
+  ],
+  "sources": [
+   "https://euronews.com/2026/11/28/us-military-fires-at-a-ship-that-violated-blockade-of-iranian-ports"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "6976743",
+  "p_yes": 0.02,
+  "confidence": "high",
+  "reasoning": "Huang fue reinstalado el 23/11 y la capitalizacion de Nvidia ronda US$3 billones; requiere su salida y >US$4T al cierre del ano.",
+  "key_uncertainties": [
+   "ninguna"
+  ],
+  "sources": [
+   "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000090/nov23pressrelease.htm"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7276619",
+  "p_yes": 0.7,
+  "confidence": "low",
+  "reasoning": "Ornn H100 entre 2,93 y 3,16 en la ultima semana; umbral 2,80 debajo del rango.",
+  "key_uncertainties": [
+   "caida por nueva oferta"
+  ],
+  "sources": [
+   "https://wisevoter.com/world/2026/11/26/polymarket-nvidia-gpu-rental-price-markets",
+   "https://data.ornn.com/markets/h100-sxm"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7277466",
+  "p_yes": 0.4,
+  "confidence": "low",
+  "reasoning": "Ornn B300: 11,66 (18/11), 11,19 (23/11), 10,87 (24/11), 10,83 (25/11) en baja.",
+  "key_uncertainties": [
+   "tendencia bajista"
+  ],
+  "sources": [
+   "https://data.ornn.com/gpu-cloud-price-comparison",
+   "https://wisevoter.com/world/2026/11/26/polymarket-nvidia-gpu-rental-price-markets"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7277634",
+  "p_yes": 0.45,
+  "confidence": "low",
+  "reasoning": "Ornn B200: 9,07 (24/11), 9,76 (25/11, fuente secundaria); umbral 9,20 en el medio.",
+  "key_uncertainties": [
+   "dato del 25/11 sin confirmar"
+  ],
+  "sources": [
+   "https://data.ornn.com/gpu-cloud-price-comparison",
+   "https://wisevoter.com/world/2026/11/26/polymarket-nvidia-gpu-rental-price-markets"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7277636",
+  "p_yes": 0.72,
+  "confidence": "low",
+  "reasoning": "B200 entre 9,07 y 9,76; umbral 8,80 con margen.",
+  "key_uncertainties": [
+   "baja gradual"
+  ],
+  "sources": [
+   "https://data.ornn.com/gpu-cloud-price-comparison"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7300521",
+  "p_yes": 0.05,
+  "confidence": "medium",
+  "reasoning": "El 29/11 se informo que Huang salio del programa del keynote de GTC DC (lo reemplaza Ian Buck) porque testifica ante comisiones del Congreso el 1/12 y el 3/12.",
+  "key_uncertainties": [
+   "regla: si no hay keynote de Huang resuelve NO",
+   "Nvidia podria reponerlo"
+  ],
+  "sources": [
+   "https://en.sedaily.com/world/2026/11/29/nvidias-huang-drops-off-gtc-dc-keynote-lineup",
+   "https://www.nvidia.com/gtc/dc/?nvid=nv-unbr-175214"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7300523",
+  "p_yes": 0.12,
+  "confidence": "medium",
+  "reasoning": "Mismo cuadro: sin keynote de Huang; si lo reponen, 'Vera Rubin' seria casi seguro.",
+  "key_uncertainties": [
+   "reposicion del keynote"
+  ],
+  "sources": [
+   "https://en.sedaily.com/world/2026/11/29/nvidias-huang-drops-off-gtc-dc-keynote-lineup"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7362304",
+  "p_yes": 0.33,
+  "confidence": "low",
+  "reasoning": "Ornn H200: 7,11, 6,00 y 6,53 en la ultima semana; umbral 6,75 en la parte alta.",
+  "key_uncertainties": [
+   "volatilidad alta"
+  ],
+  "sources": [
+   "https://data.ornn.com/gpu-cloud-price-comparison"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7362307",
+  "p_yes": 0.72,
+  "confidence": "medium",
+  "reasoning": "H200 entre 6,00 y 7,11; sobre 6,00 probable.",
+  "key_uncertainties": [
+   "caida por mas oferta"
+  ],
+  "sources": [
+   "https://data.ornn.com/gpu-cloud-price-comparison"
+  ],
+  "prompt_version": "v4"
+ }
+]

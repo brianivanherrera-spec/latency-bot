@@ -1,0 +1,400 @@
+[
+ {
+  "market_id": "5238401",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.35,
+  "p_yes_revisada": 0.88,
+  "direccion": "debilita",
+  "cambia_de_lado": true,
+  "resultado_probable": "2 portaaviones",
+  "novedades": "Roosevelt reemplazo al George Washington (23/11) y el Bush sigue extendido.",
+  "razonamiento": "En CENTCOM quedan 2 portaaviones a dias del 30/11.",
+  "fuentes": [
+   "https://navytimes.com/news/2026/11/23/uss-theodore-roosevelt-replaces-uss-george-washington-in-the-middle-east",
+   "https://www.militarytimes.com/news/your-military/2026/11/12/uss-george-h-w-bush-families-told-to-prepare-for-year-long-deployment/"
+  ]
+ },
+ {
+  "market_id": "5238400",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.2,
+  "p_yes_revisada": 0.06,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "2 portaaviones",
+  "novedades": "Mismo cuadro: Roosevelt y Bush en la region.",
+  "razonamiento": "Para quedar en 1 tendria que salir el Bush antes del 30/11, y sus familias fueron avisadas de un despliegue de hasta 12 meses.",
+  "fuentes": [
+   "https://www.militarytimes.com/news/your-military/2026/11/12/uss-george-h-w-bush-families-told-to-prepare-for-year-long-deployment/"
+  ]
+ },
+ {
+  "market_id": "6172751",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.04,
+  "p_yes_revisada": 0.01,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "No toca 110",
+  "novedades": "WTI cerro US$83,68 el 25/11.",
+  "razonamiento": "Faltan 2 dias y requiere +30%.",
+  "fuentes": [
+   "https://www.cnbc.com/2026/11/25/oil-wti-brent-hormuz-middle-east.html"
+  ]
+ },
+ {
+  "market_id": "6207379",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.05,
+  "p_yes_revisada": 0.01,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "No toca 115",
+  "novedades": "Igual que el anterior.",
+  "razonamiento": "Igual.",
+  "fuentes": [
+   "https://www.cnbc.com/2026/11/25/oil-wti-brent-hormuz-middle-east.html"
+  ]
+ },
+ {
+  "market_id": "6403113",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.33,
+  "p_yes_revisada": 0.03,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "Menos de 4 pruebas",
+  "novedades": "Solo encontre el lanzamiento del 4/11 en noviembre; un reporte del 25/11 parece fechado mal.",
+  "razonamiento": "Con un solo dia de pruebas confirmado, 4 o mas es casi imposible.",
+  "fuentes": [
+   "https://www.japantimes.co.jp/news/2026/11/04/asia-pacific/north-korea-missile-test-november-4/"
+  ]
+ },
+ {
+  "market_id": "6403111",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.3,
+  "p_yes_revisada": 0.1,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "Probablemente 1 prueba",
+  "novedades": "Mismo cuadro: 1 prueba confirmada (4/11).",
+  "razonamiento": "Exactamente 2 requeriria confirmar otra prueba.",
+  "fuentes": [
+   "https://www.japantimes.co.jp/news/2026/11/04/asia-pacific/north-korea-missile-test-november-4/"
+  ]
+ },
+ {
+  "market_id": "6281141",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.2,
+  "p_yes_revisada": 0.08,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "No cierra todo",
+  "novedades": "Sin noticias de un cierre total del espacio aereo irani en la ultima semana.",
+  "razonamiento": "Faltan 2 dias.",
+  "fuentes": [
+   "https://euronews.com/2026/11/28/us-military-fires-at-a-ship-that-violated-blockade-of-iranian-ports"
+  ]
+ },
+ {
+  "market_id": "6594166",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.08,
+  "p_yes_revisada": 0.02,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "Apple primera",
+  "novedades": "Listas de noviembre: Apple ~US$5,0-5,2 billones; Nvidia ~US$4,0 o menos.",
+  "razonamiento": "Nvidia esta ~US$1 billon detras a 1 dia habil.",
+  "fuentes": [
+   "https://www.financecharts.com/screener/biggest"
+  ]
+ },
+ {
+  "market_id": "6594168",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.96,
+  "p_yes_revisada": 0.97,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "Apple primera",
+  "novedades": "Mismas listas.",
+  "razonamiento": "Apple sigue con ventaja amplia.",
+  "fuentes": [
+   "https://www.financecharts.com/screener/biggest"
+  ]
+ },
+ {
+  "market_id": "6366846",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.3,
+  "p_yes_revisada": 0.02,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "Carbon ya salio",
+  "novedades": "Gemini 4 Carbon fue publico el 10/11.",
+  "razonamiento": "La salida ya ocurrio antes del 30/11.",
+  "fuentes": [
+   "https://blog.google/innovation-and-ai/models-and-research/gemini-models/gemini-4-carbon-now-available/"
+  ]
+ },
+ {
+  "market_id": "6999655",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.15,
+  "p_yes_revisada": 0.04,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "Lutnick sigue",
+  "novedades": "27/11: Trump dijo 'No' a reemplazarlo; Haberman reporto que desistio de despedirlo tras una donacion de US$25 M.",
+  "razonamiento": "Presion bipartidista pero respaldo de Trump a 1 dia.",
+  "fuentes": [
+   "https://thehill.com/homenews/administration/6236742-donald-trump-howard-lutnick-maggie-haberman/"
+  ]
+ },
+ {
+  "market_id": "4664660",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.3,
+  "p_yes_revisada": 0.3,
+  "direccion": "sin_cambio",
+  "cambia_de_lado": false,
+  "resultado_probable": "Sin cambios",
+  "novedades": "Sin noticias nuevas buscadas (lanzamientos de IA/Arena o datos semanales).",
+  "razonamiento": "Se mantiene el pronostico original.",
+  "fuentes": []
+ },
+ {
+  "market_id": "4664765",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.5,
+  "p_yes_revisada": 0.5,
+  "direccion": "sin_cambio",
+  "cambia_de_lado": false,
+  "resultado_probable": "Sin cambios",
+  "novedades": "Sin noticias nuevas buscadas (lanzamientos de IA/Arena o datos semanales).",
+  "razonamiento": "Se mantiene el pronostico original.",
+  "fuentes": []
+ },
+ {
+  "market_id": "4664935",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.25,
+  "p_yes_revisada": 0.25,
+  "direccion": "sin_cambio",
+  "cambia_de_lado": false,
+  "resultado_probable": "Sin cambios",
+  "novedades": "Sin noticias nuevas buscadas (lanzamientos de IA/Arena o datos semanales).",
+  "razonamiento": "Se mantiene el pronostico original.",
+  "fuentes": []
+ },
+ {
+  "market_id": "6328833",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.62,
+  "p_yes_revisada": 0.62,
+  "direccion": "sin_cambio",
+  "cambia_de_lado": false,
+  "resultado_probable": "Sin cambios",
+  "novedades": "Sin noticias nuevas buscadas (lanzamientos de IA/Arena o datos semanales).",
+  "razonamiento": "Se mantiene el pronostico original.",
+  "fuentes": []
+ },
+ {
+  "market_id": "6364969",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.55,
+  "p_yes_revisada": 0.55,
+  "direccion": "sin_cambio",
+  "cambia_de_lado": false,
+  "resultado_probable": "Sin cambios",
+  "novedades": "Sin noticias nuevas buscadas (lanzamientos de IA/Arena o datos semanales).",
+  "razonamiento": "Se mantiene el pronostico original.",
+  "fuentes": []
+ },
+ {
+  "market_id": "6617836",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.4,
+  "p_yes_revisada": 0.4,
+  "direccion": "sin_cambio",
+  "cambia_de_lado": false,
+  "resultado_probable": "Sin cambios",
+  "novedades": "Sin noticias nuevas buscadas (lanzamientos de IA/Arena o datos semanales).",
+  "razonamiento": "Se mantiene el pronostico original.",
+  "fuentes": []
+ },
+ {
+  "market_id": "2695678",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.2,
+  "p_yes_revisada": 0.15,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "Feijoo presidente",
+  "novedades": "29/11: dia de votacion en Espana; sin datos nuevos al momento. Media final (elDiario.es, 23-24/11): PP 31,2%, PSOE 28,4%, Vox 18,3%; PP+Vox ~192 escanos.",
+  "razonamiento": "Con PP+Vox sobre la mayoria absoluta en casi todas las encuestas privadas, Sanchez solo seguiria si el CIS acierta.",
+  "fuentes": [
+   "https://eldiario.es/politica/media-final-encuestas-psoe-sube-bloques-acercan-apagon-demoscopico_1_13688784.html"
+  ]
+ },
+ {
+  "market_id": "2695686",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.74,
+  "p_yes_revisada": 0.8,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "Feijoo presidente",
+  "novedades": "29/11: dia de votacion en Espana; sin datos nuevos al momento. Misma media final del 23-24/11.",
+  "razonamiento": "El bloque de derecha supera 176 en las proyecciones; el NO a Feijoo se debilita.",
+  "fuentes": [
+   "https://eldiario.es/politica/media-final-encuestas-psoe-sube-bloques-acercan-apagon-demoscopico_1_13688784.html"
+  ]
+ },
+ {
+  "market_id": "5336560",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.12,
+  "p_yes_revisada": 0.08,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "PP gana mas escanos",
+  "novedades": "29/11: dia de votacion en Espana; sin datos nuevos al momento. Sociometrica PP 133 vs PSOE 115; Data10 132 vs 117; solo el CIS da al PSOE primero.",
+  "razonamiento": "El PSOE subio pero sigue 3 puntos y ~15-20 escanos atras.",
+  "fuentes": [
+   "https://eldiario.es/politica/media-final-encuestas-psoe-sube-bloques-acercan-apagon-demoscopico_1_13688784.html"
+  ]
+ },
+ {
+  "market_id": "5622719",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.22,
+  "p_yes_revisada": 0.22,
+  "direccion": "sin_cambio",
+  "cambia_de_lado": false,
+  "resultado_probable": "Participacion total ~69%",
+  "novedades": "29/11: dia de votacion en Espana; sin datos nuevos al momento. Sin datos nuevos desde el 25/11.",
+  "razonamiento": "Igual que el pronostico del 25/11.",
+  "fuentes": [
+   "https://www.democrata.es/elecciones-generales-espana/voto-correo-hoy-participacion-29n/"
+  ]
+ },
+ {
+  "market_id": "6029656",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.23,
+  "p_yes_revisada": 0.2,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "PP gana mas en Caceres",
+  "novedades": "29/11: dia de votacion en Espana; sin datos nuevos al momento. Media nacional con PP +3.",
+  "razonamiento": "Sin encuestas provinciales nuevas; el PP sigue favorito en Caceres.",
+  "fuentes": [
+   "https://eldiario.es/politica/media-final-encuestas-psoe-sube-bloques-acercan-apagon-demoscopico_1_13688784.html"
+  ]
+ },
+ {
+  "market_id": "6027279",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.15,
+  "p_yes_revisada": 0.12,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "Vox saca 56 o mas",
+  "novedades": "29/11: dia de votacion en Espana; sin datos nuevos al momento. Media final: Vox 18,3% (~60-65 escanos).",
+  "razonamiento": "Vox bajo un poco pero sigue lejos de 56.",
+  "fuentes": [
+   "https://eldiario.es/politica/media-final-encuestas-psoe-sube-bloques-acercan-apagon-demoscopico_1_13688784.html"
+  ]
+ },
+ {
+  "market_id": "6029248",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.15,
+  "p_yes_revisada": 0.15,
+  "direccion": "sin_cambio",
+  "cambia_de_lado": false,
+  "resultado_probable": "PP o empate en Badajoz",
+  "novedades": "29/11: dia de votacion en Espana; sin datos nuevos al momento. Sin datos provinciales nuevos.",
+  "razonamiento": "Igual que el pronostico del 27/11.",
+  "fuentes": [
+   "https://eldiario.es/politica/media-final-encuestas-psoe-sube-bloques-acercan-apagon-demoscopico_1_13688784.html"
+  ]
+ },
+ {
+  "market_id": "4906128",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.12,
+  "p_yes_revisada": 0.03,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "El bloqueo sigue",
+  "novedades": "28/11: EE.UU. disparo contra el Pacific Archer por violar el bloqueo; CENTCOM dice que inhabilito 6 buques y desvio 158.",
+  "razonamiento": "Bloqueo activo a 2 dias del cierre.",
+  "fuentes": [
+   "https://euronews.com/2026/11/28/us-military-fires-at-a-ship-that-violated-blockade-of-iranian-ports"
+  ]
+ },
+ {
+  "market_id": "6831496",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.3,
+  "p_yes_revisada": 0.01,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "Sin alto el fuego",
+  "novedades": "28/11: nuevos disparos de EE.UU. en el bloqueo.",
+  "razonamiento": "No hay forma de cumplir 14 dias continuos sin ataques antes del 30/11.",
+  "fuentes": [
+   "https://euronews.com/2026/11/28/us-military-fires-at-a-ship-that-violated-blockade-of-iranian-ports"
+  ]
+ },
+ {
+  "market_id": "6947942",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.05,
+  "p_yes_revisada": 0.04,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "Sin tregua energetica",
+  "novedades": "Sin novedades desde el rechazo ruso del 11/11.",
+  "razonamiento": "Quedan 3 dias.",
+  "fuentes": []
+ },
+ {
+  "market_id": "5765888",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.55,
+  "p_yes_revisada": 0.55,
+  "direccion": "sin_cambio",
+  "cambia_de_lado": false,
+  "resultado_probable": "Incierto",
+  "novedades": "Mercado de cuotas; no se consultan cuotas por regla.",
+  "razonamiento": "Sin revision posible sin mirar cuotas.",
+  "fuentes": []
+ },
+ {
+  "market_id": "814613",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.15,
+  "p_yes_revisada": 0.03,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "KMT 11, DPP 10, independiente 1",
+  "novedades": "28-29/11: recuento casi final da KMT 11 y DPP 10 jefaturas (Yunlin para el DPP por 173 votos; Hualien para el KMT por 357, con pedido de verificacion).",
+  "razonamiento": "Con el conteo final el DPP no supera al KMT; solo un vuelco en Hualien empataria 10-10, que tampoco da mas jefaturas al DPP.",
+  "fuentes": [
+   {
+    "url": "https://focustaiwan.tw/politics/202611290003",
+    "tipo": "noticia"
+   },
+   {
+    "url": "https://www.taipeitimes.com/News/front/archives/2026/11/29/2003868572",
+    "tipo": "noticia"
+   }
+  ]
+ }
+]
