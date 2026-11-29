@@ -1,0 +1,141 @@
+[
+ {
+  "market_id": "2695678",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.2,
+  "p_yes_revisada": 0.04,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "Feijoo presidente",
+  "novedades": "29/11 noche: escrutinio provisional (~89%) PP 132, PSOE 116-117, Vox 49-52; PP+Vox ~184, sobre la mayoria de 176.",
+  "razonamiento": "Con mayoria absoluta PP+Vox, la investidura de Sanchez es muy improbable.",
+  "fuentes": [
+   {
+    "url": "https://www.eldiariodemadrid.es/politica/resultados-elecciones-generales-29n-pp-132-escanos-vox-49/20261129213858148295.html",
+    "tipo": "noticia"
+   },
+   {
+    "url": "https://www.laregion.es/espana/resultados-elecciones-generales-29-n_1_20261129-4509920.html",
+    "tipo": "noticia"
+   }
+  ]
+ },
+ {
+  "market_id": "2695686",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.74,
+  "p_yes_revisada": 0.95,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "Feijoo presidente",
+  "novedades": "29/11 noche: escrutinio provisional (~89%) PP 132, PSOE 116-117, Vox 49-52; PP+Vox ~184, sobre la mayoria de 176.",
+  "razonamiento": "El bloque PP+Vox suma mayoria; el NO a Feijoo casi seguro pierde.",
+  "fuentes": [
+   {
+    "url": "https://www.eldiariodemadrid.es/politica/resultados-elecciones-generales-29n-pp-132-escanos-vox-49/20261129213858148295.html",
+    "tipo": "noticia"
+   },
+   {
+    "url": "https://www.laregion.es/espana/resultados-elecciones-generales-29-n_1_20261129-4509920.html",
+    "tipo": "noticia"
+   }
+  ]
+ },
+ {
+  "market_id": "5336560",
+  "lado_abierto": "SI",
+  "p_yes_original": 0.12,
+  "p_yes_revisada": 0.01,
+  "direccion": "debilita",
+  "cambia_de_lado": false,
+  "resultado_probable": "PP gana mas escanos",
+  "novedades": "29/11 noche: escrutinio provisional (~89%) PP 132, PSOE 116-117, Vox 49-52; PP+Vox ~184, sobre la mayoria de 176.",
+  "razonamiento": "PP 132 vs PSOE ~116 con la mayor parte escrutada.",
+  "fuentes": [
+   {
+    "url": "https://www.eldiariodemadrid.es/politica/resultados-elecciones-generales-29n-pp-132-escanos-vox-49/20261129213858148295.html",
+    "tipo": "noticia"
+   },
+   {
+    "url": "https://www.laregion.es/espana/resultados-elecciones-generales-29-n_1_20261129-4509920.html",
+    "tipo": "noticia"
+   }
+  ]
+ },
+ {
+  "market_id": "6027279",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.15,
+  "p_yes_revisada": 0.95,
+  "direccion": "debilita",
+  "cambia_de_lado": true,
+  "resultado_probable": "Vox saca menos de 56",
+  "novedades": "29/11 noche: escrutinio provisional (~89%) PP 132, PSOE 116-117, Vox 49-52; PP+Vox ~184, sobre la mayoria de 176.",
+  "razonamiento": "Vox quedo en 49-52 escanos, muy por debajo de lo que daban las encuestas (60-65).",
+  "fuentes": [
+   {
+    "url": "https://www.eldiariodemadrid.es/politica/resultados-elecciones-generales-29n-pp-132-escanos-vox-49/20261129213858148295.html",
+    "tipo": "noticia"
+   },
+   {
+    "url": "https://www.laregion.es/espana/resultados-elecciones-generales-29-n_1_20261129-4509920.html",
+    "tipo": "noticia"
+   }
+  ]
+ },
+ {
+  "market_id": "5622719",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.22,
+  "p_yes_revisada": 0.55,
+  "direccion": "debilita",
+  "cambia_de_lado": true,
+  "resultado_probable": "Participacion cerca de 70%",
+  "novedades": "29/11: cronicas hablan de participacion historica; en Extremadura ~73,7% de residentes.",
+  "razonamiento": "Si la participacion de residentes supera ~73,5%, el total con CERA llega a 70%; queda al filo.",
+  "fuentes": [
+   {
+    "url": "https://theobjective.com/espana/2026-11-29/resultados-extremadura-29n/",
+    "tipo": "noticia"
+   },
+   {
+    "url": "https://www.laregion.es/espana/resultados-elecciones-generales-29-n_1_20261129-4509920.html",
+    "tipo": "noticia"
+   }
+  ]
+ },
+ {
+  "market_id": "6029656",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.23,
+  "p_yes_revisada": 0.1,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "Probable empate 2-2 en Caceres",
+  "novedades": "29/11: Caceres muy parejo (PSOE 38,2% vs PP 37,9% al 85,5%); Extremadura 4-4-1.",
+  "razonamiento": "Con 4 escanos y votos casi iguales, lo mas probable es 2-2, que no da mas escanos al PSOE.",
+  "fuentes": [
+   {
+    "url": "https://theobjective.com/espana/2026-11-29/resultados-extremadura-29n/",
+    "tipo": "noticia"
+   }
+  ]
+ },
+ {
+  "market_id": "6029248",
+  "lado_abierto": "NO",
+  "p_yes_original": 0.15,
+  "p_yes_revisada": 0.05,
+  "direccion": "refuerza",
+  "cambia_de_lado": false,
+  "resultado_probable": "PP 2, PSOE 2, Vox 1 en Badajoz",
+  "novedades": "29/11: Badajoz PP 38,8% vs PSOE 37,7% al 92%; Vox con su diputado.",
+  "razonamiento": "Reparto 2-2-1: el PSOE no saca mas escanos.",
+  "fuentes": [
+   {
+    "url": "https://theobjective.com/espana/2026-11-29/resultados-extremadura-29n/",
+    "tipo": "noticia"
+   }
+  ]
+ }
+]
