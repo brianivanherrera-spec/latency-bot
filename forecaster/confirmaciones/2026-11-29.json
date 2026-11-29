@@ -1,0 +1,82 @@
+[
+ {
+  "market_id": "2750319",
+  "side": "SI",
+  "accion": "descartar",
+  "factor": 0,
+  "precio_visto": 0.16,
+  "categoria": "politica",
+  "version": "v3",
+  "motivo": "No pasa el filtro B: entrada 0,160 < 0,30."
+ },
+ {
+  "market_id": "3215012",
+  "side": "SI",
+  "accion": "descartar",
+  "factor": 0,
+  "precio_visto": 0.43,
+  "categoria": "economia",
+  "version": "v3",
+  "motivo": "No pasa el filtro B: p del lado 0,65 vs entrada 0,43 (div 0,22 > 0,15)."
+ },
+ {
+  "market_id": "3215013",
+  "side": "NO",
+  "accion": "descartar",
+  "factor": 0,
+  "precio_visto": 0.47,
+  "categoria": "economia",
+  "version": "v3",
+  "motivo": "No pasa el filtro B: p del lado 0,68 vs entrada 0,47 (div 0,21 > 0,15)."
+ },
+ {
+  "market_id": "5154351",
+  "side": "NO",
+  "accion": "descartar",
+  "factor": 0,
+  "precio_visto": 0.49,
+  "categoria": "economia",
+  "version": "v3",
+  "motivo": "No pasa el filtro B: p del lado 0,70 vs entrada 0,49 (div 0,21 > 0,15)."
+ },
+ {
+  "market_id": "678748",
+  "side": "SI",
+  "accion": "descartar",
+  "factor": 0,
+  "precio_visto": 0.062,
+  "categoria": "mundo",
+  "version": "v3",
+  "motivo": "No pasa el filtro B: entrada 0,062 < 0,30."
+ },
+ {
+  "market_id": "6831497",
+  "side": "NO",
+  "accion": "descartar",
+  "factor": 0,
+  "precio_visto": 0.06,
+  "categoria": "mundo",
+  "version": "v3",
+  "motivo": "No pasa el filtro B: entrada 0,060 < 0,30."
+ },
+ {
+  "market_id": "6976743",
+  "side": "NO",
+  "accion": "descartar",
+  "factor": 0,
+  "precio_visto": 0.69,
+  "categoria": "tecnologia",
+  "version": "v3",
+  "motivo": "No pasa el filtro B: p del lado 0,98 vs entrada 0,69 (div 0,29 > 0,15)."
+ },
+ {
+  "market_id": "7276619",
+  "side": "NO",
+  "accion": "descartar",
+  "factor": 0,
+  "precio_visto": 0.18,
+  "categoria": "tecnologia",
+  "version": "v3",
+  "motivo": "No pasa el filtro B: entrada 0,180 < 0,30."
+ }
+]

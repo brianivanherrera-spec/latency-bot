@@ -649,5 +649,61 @@
   "nombre": "PSOE gana mas escanos en Badajoz (29/11)",
   "resuelve": "2026-11-30",
   "compras": 1
+ },
+ {
+  "market_id": "2750319",
+  "side": "SI",
+  "nombre": "Ningun lider listado sale antes de 2027",
+  "resuelve": "2027-01-01",
+  "compras": 1
+ },
+ {
+  "market_id": "3215012",
+  "side": "SI",
+  "nombre": "Fed sin cambio en enero 2027",
+  "resuelve": "2027-01-28",
+  "compras": 1
+ },
+ {
+  "market_id": "3215013",
+  "side": "NO",
+  "nombre": "Fed sube 25 pb en enero 2027",
+  "resuelve": "2027-01-28",
+  "compras": 1
+ },
+ {
+  "market_id": "5154351",
+  "side": "NO",
+  "nombre": "Fed pausa-suba-suba (oct-dic-ene)",
+  "resuelve": "2027-01-27",
+  "compras": 1
+ },
+ {
+  "market_id": "678748",
+  "side": "SI",
+  "nombre": "Israel ataca 5 paises en 2026",
+  "resuelve": "2027-01-01",
+  "compras": 1
+ },
+ {
+  "market_id": "6831497",
+  "side": "NO",
+  "nombre": "Alto el fuego efectivo EE.UU.-Iran antes del 31/12",
+  "resuelve": "2027-01-01",
+  "compras": 1
+ },
+ {
+  "market_id": "6976743",
+  "side": "NO",
+  "nombre": "Salida de Huang y Nvidia > US$4T a fin de 2026",
+  "resuelve": "2027-01-01",
+  "compras": 1
+ },
+ {
+  "market_id": "7276619",
+  "side": "NO",
+  "nombre": "Ornn H100 promedio diciembre > US$2,80",
+  "resuelve": "2027-01-01",
+  "compras": 1
  }
 ]
