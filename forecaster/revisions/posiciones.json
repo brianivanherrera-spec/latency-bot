@@ -259,13 +259,6 @@
   "compras": 1
  },
  {
-  "market_id": "5336560",
-  "side": "SI",
-  "nombre": "PSOE gana más escaños en España (29/11)",
-  "resuelve": "2026-11-30",
-  "compras": 1
- },
- {
   "market_id": "6328832",
   "side": "NO",
   "nombre": "Qwen Max 3.9+ antes del 31/12",
@@ -641,13 +634,6 @@
   "side": "SI",
   "nombre": "BoE sin cambio de tasas en diciembre",
   "resuelve": "2026-12-17",
-  "compras": 1
- },
- {
-  "market_id": "6029248",
-  "side": "NO",
-  "nombre": "PSOE gana mas escanos en Badajoz (29/11)",
-  "resuelve": "2026-11-30",
   "compras": 1
  },
  {

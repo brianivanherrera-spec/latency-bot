@@ -1,0 +1,265 @@
+[
+ {
+  "market_id": "1060714",
+  "p_yes": 0.93,
+  "confidence": "medium",
+  "reasoning": "Queda 1 mes y ninguna condicion se cumplio desde la creacion (el mercado sigue abierto): Trump sigue, no hay invasion de Taiwan ni caida del regimen irani; EE.UU. ataca a Iran pero no hay invasion terrestre.",
+  "key_uncertainties": [
+   "regla: definicion de 'invadir Iran' ante una escalada",
+   "sismos o erupciones extremas"
+  ],
+  "sources": [
+   "https://euronews.com/2026/11/28/us-military-fires-at-a-ship-that-violated-blockade-of-iranian-ports"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "1390948",
+  "p_yes": 0.04,
+  "confidence": "high",
+  "reasoning": "No hay ventas minoristas del Cybercab a <=US$30.000 reportadas; la regla excluye flotas internas y pruebas. Queda un mes.",
+  "key_uncertainties": [
+   "un lanzamiento comercial sorpresa"
+  ],
+  "sources": [
+   "https://www.tesla.com/cybercab"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "1642010",
+  "p_yes": 0.08,
+  "confidence": "medium",
+  "reasoning": "Israel ataca Gaza y Libano pese a las treguas (27/11), pero no hay una ofensiva terrestre mayor en marcha; el foco es Iran y la formacion de gobierno.",
+  "key_uncertainties": [
+   "regla: que es 'ofensiva terrestre mayor'",
+   "un nuevo gobierno podria cambiar la politica"
+  ],
+  "sources": [
+   "https://arabamericannews.com/2026/11/27/middle-east-roundup-israeli-strikes-on-lebanon-and-gaza-saudi-houthi-fighting-and-u-s-iran-tensions/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "1795911",
+  "p_yes": 0.02,
+  "confidence": "high",
+  "reasoning": "No hay viaje anunciado de Trump a Groenlandia; la guerra con Iran y el plazo presupuestario del 11/12 ocupan la agenda.",
+  "key_uncertainties": [
+   "anuncio sorpresa"
+  ],
+  "sources": [
+   "https://www.latintimes.com/us-government-shutdown-risk-december-funding-deadline-601593"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "2750314",
+  "p_yes": 0.05,
+  "confidence": "medium",
+  "reasoning": "El PP gano el 29/11 y PP+Vox suman mayoria, pero Sanchez sigue en funciones hasta la investidura (Cortes se constituyen ~3-4 semanas despues; investidura probable en 2027). Estar en funciones no cuenta como salida.",
+  "key_uncertainties": [
+   "regla: lista de lideres desconocida (Netanyahu podria salir antes)",
+   "investidura antes del 31/12"
+  ],
+  "sources": [
+   "https://www.eldiariodemadrid.es/politica/resultados-elecciones-generales-29n-pp-132-escanos-vox-49/20261129213858148295.html"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "4393420",
+  "p_yes": 0.2,
+  "confidence": "medium",
+  "reasoning": "Los seis grandes bancos esperan una suba de 25 pb el 9/12 (Bloomberg 26/11); OIS ~85% suba; Macklem dejo abierta la suba. CIBC espera mantener.",
+  "key_uncertainties": [
+   "dato de empleo e IPC antes de la reunion",
+   "nota: aparecieron cuotas de mercados de prediccion en una busqueda; ignoradas"
+  ],
+  "sources": [
+   "https://ctcnews.ca/2026/11/25/bank-of-canada-december-rate-hike-outlook-2026/",
+   "https://fxprospect.com/news/bank-of-canada-expected-to-hike-interest-rate-next-month-economists-say"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "4418549",
+  "p_yes": 0.5,
+  "confidence": "low",
+  "reasoning": "Prueba de Alpoge verificada en Lean por la comunidad, sin comunicado oficial de Anthropic al 29/11.",
+  "key_uncertainties": [
+   "regla: representante oficial"
+  ],
+  "sources": [
+   "https://www.scientificamerican.com/article/anthropic-mathematician-claims-to-prove-riemann-hypothesis-most-famous-problem-in-all-of-math/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "4418558",
+  "p_yes": 0.01,
+  "confidence": "high",
+  "reasoning": "No hay anuncios sobre la conjetura de Legendre.",
+  "key_uncertainties": [
+   "ninguna"
+  ],
+  "sources": [
+   "https://www.nature.com/articles/d41586-026-03812-7"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "4867865",
+  "p_yes": 0.6,
+  "confidence": "low",
+  "reasoning": "Desde junio solo hay contactos indirectos por Qatar y Pakistan (mensajes; Qatar se reunio con cada lado por separado: Berlin 19/11, Teheran 20-21/11, Vance 23/11). Iran dice que no son negociaciones formales; Rubio dice que no hay progreso.",
+  "key_uncertainties": [
+   "regla: si la mediacion por mensajes cuenta como reunion indirecta",
+   "una ronda en Doha en diciembre"
+  ],
+  "sources": [
+   "https://www.aljazeera.com/news/2026/11/21/iran-says-held-talks-with-qatari-mediators-urges-us-to-accept-conditions",
+   "https://houseofsaud.com/iran-ambassador-confirms-us-talks-qatar-pakistan/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "5154352",
+  "p_yes": 0.62,
+  "confidence": "low",
+  "reasoning": "Octubre fue pausa; suba de diciembre casi segura (Waller, actas); enero pausa ~0,65.",
+  "key_uncertainties": [
+   "inflacion PCE 3,8%"
+  ],
+  "sources": [
+   "https://www.cnbc.com/2026/11/10/fed-governor-waller-sees-december-hike-likely.html"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "567688",
+  "p_yes": 0.5,
+  "confidence": "medium",
+  "reasoning": "Al 30/11 UTJ tiene aval rabinico para negociar pero no para entrar; Bennett no firma sin ver el acuerdo con UTJ; las charlas de unidad con Netanyahu terminaron el 29/11 sin acuerdo. El mandato de Eisenkot vence el 6/12.",
+  "key_uncertainties": [
+   "decision de UTJ",
+   "Raam",
+   "Netanyahu recibiria su turno si Eisenkot falla"
+  ],
+  "sources": [
+   "https://www.jpost.com/israel-news/politics-and-diplomacy/article-915989",
+   "https://www.npr.org/2026/11/29/nx-s1-6057115/netanyahu-eisenkot-meet-to-discuss-forming-unity-government",
+   "https://www.timesofisrael.com/bennett-said-to-tell-eisenkot-he-wont-agree-to-coalition-before-reviewing-yashar-utj-deal/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "6976744",
+  "p_yes": 0.45,
+  "confidence": "low",
+  "reasoning": "La renuncia de Huang se anuncio el 12/11 (luego fue reinstalado el 23/11); si ese anuncio cuenta, falta que Nvidia cierre 2026 debajo de US$4T (ronda US$3,8-4,0T segun la fuente).",
+  "key_uncertainties": [
+   "regla: si la reinstalacion anula el anuncio",
+   "capitalizacion al 31/12 cerca del umbral"
+  ],
+  "sources": [
+   "https://www.sec.gov/Archives/edgar/data/0001045810/000104581026000090/nov23pressrelease.htm",
+   "https://www.financecharts.com/screener/biggest"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7276615",
+  "p_yes": 0.25,
+  "confidence": "low",
+  "reasoning": "Ornn H100 2,93-3,16 la ultima semana; un promedio de diciembre sobre 3,20 requiere subir.",
+  "key_uncertainties": [
+   "volatilidad"
+  ],
+  "sources": [
+   "https://wisevoter.com/world/2026/11/26/polymarket-nvidia-gpu-rental-price-markets",
+   "https://data.ornn.com/markets/h100-sxm"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7276617",
+  "p_yes": 0.45,
+  "confidence": "low",
+  "reasoning": "Umbral 3,00 en el medio del rango reciente (2,93-3,16).",
+  "key_uncertainties": [
+   "volatilidad"
+  ],
+  "sources": [
+   "https://wisevoter.com/world/2026/11/26/polymarket-nvidia-gpu-rental-price-markets"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7277631",
+  "p_yes": 0.15,
+  "confidence": "low",
+  "reasoning": "Ornn B200 9,07 (24/11) y 9,76 (25/11, fuente secundaria); 9,80 requiere el maximo reciente sostenido.",
+  "key_uncertainties": [
+   "dato del 25/11 sin confirmar"
+  ],
+  "sources": [
+   "https://data.ornn.com/gpu-cloud-price-comparison",
+   "https://wisevoter.com/world/2026/11/26/polymarket-nvidia-gpu-rental-price-markets"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7277637",
+  "p_yes": 0.75,
+  "confidence": "medium",
+  "reasoning": "B200 entre 9,07 y 9,76; 8,60 con margen de ~5%.",
+  "key_uncertainties": [
+   "baja gradual"
+  ],
+  "sources": [
+   "https://data.ornn.com/gpu-cloud-price-comparison"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7299948",
+  "p_yes": 0.7,
+  "confidence": "low",
+  "reasoning": "El George Washington salio de Oriente Medio el 18/11 hacia la 7a Flota; Yokosuka preparo alojamiento para su regreso (24/11). Un reporte dice que podria seguir desplegado hasta marzo 2027.",
+  "key_uncertainties": [
+   "escalas o nueva mision"
+  ],
+  "sources": [
+   "https://news.usni.org/2026/11/18/carrier-uss-george-washington-leaves-middle-east-after-three-months",
+   "https://www.stripes.com/branches/navy/2026-11-24/uss-george-washington-yokosuka-us-navy-ready-rack-23561712.html"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7343726",
+  "p_yes": 0.2,
+  "confidence": "low",
+  "reasoning": "Roosevelt y Bush en CENTCOM; el Bush extendido hasta 2027 segun sus familias.",
+  "key_uncertainties": [
+   "salida del Bush"
+  ],
+  "sources": [
+   "https://www.militarytimes.com/news/your-military/2026/11/12/uss-george-h-w-bush-families-told-to-prepare-for-year-long-deployment/"
+  ],
+  "prompt_version": "v4"
+ },
+ {
+  "market_id": "7343731",
+  "p_yes": 0.62,
+  "confidence": "low",
+  "reasoning": "Mismo cuadro: 2 portaaviones probables el 31/12.",
+  "key_uncertainties": [
+   "rotacion o escalada"
+  ],
+  "sources": [
+   "https://www.militarytimes.com/news/your-military/2026/11/12/uss-george-h-w-bush-families-told-to-prepare-for-year-long-deployment/"
+  ],
+  "prompt_version": "v4"
+ }
+]
