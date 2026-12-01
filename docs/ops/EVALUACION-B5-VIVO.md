@@ -69,4 +69,4 @@ Comisiones: el bot descuenta 0.072·p·(1−p) por acción; Gamma publica para B
 
 1. OK para escribir el código del vivo (sección 5), apagado por defecto.
 2. Límites de pérdida exactos (sugerido −$15 por día, pausa debajo de $30).
-3. Fecha de prendido y que la wallet esté fondeada con $60.
+3. Fecha de prendido y que la wallet esté fondeada con $60. **(01/12: el usuario indica primeros días de enero 2027.)**
