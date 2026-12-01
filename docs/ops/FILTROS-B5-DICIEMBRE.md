@@ -1,0 +1,34 @@
+# Filtros de B5: qué se prueba en diciembre (escrito el 01/12/2026, antes de ver los datos de diciembre)
+
+Datos: `datos/b5-operaciones-20nov-01dic.json`, 277 intentos de B del 20/11 al 01/12 (los logs de Railway duran ~7 días,
+lo anterior se perdió). 217 con resultado y llenado con el libro REST a +200 ms: **+$158.30, 63 % ganadas**.
+Cada operación guarda: hora, lado, segundos restantes, ask, precio justo, ventaja, ask 3 s antes (tendencia), límite,
+precio pagado (WS y REST +200 ms), retraso del WS y resultado. **No guarda** spread, resultado del mercado anterior ni
+distancia de BTC al strike (los cortes de esos salen del backtest CORTES2).
+
+## Lo que muestran 12 días (REST +200 ms)
+
+| Corte | Grupo débil | Resto | ¿Se mantiene en la 2.ª mitad (27/11-01/12)? |
+|---|---|---|---|
+| Segundos restantes | 60-90 s: n=83, +$14.81, 53 % (z 0.38) | <60 s y 90-120 s: +$143, 69 % | Sí: 60-90 s −$4.2 (n=35) |
+| Ask subiendo ≥ 2¢ en los 3 s antes | n=83, +$26.26, 59 % (z 0.73) | estable/bajando: +$132, 66 % | Sí: −$7.6 (n=33) |
+| Ventaja 8-10 pts | n=60, +$31.35 (z 0.94) | | Positivo en las dos mitades: subir el umbral a 10 **pierde plata**, se descarta |
+| DOWN | n=115, +$60.81 (z 1.41) | UP +$97.49 | No: en la 2.ª mitad DOWN fue mejor; "más ventaja en DOWN" **se descarta** |
+| Ask > $0.55 | **fuerte**: n=85, 80 % ganadas, z 3.21 (backtest z 3.22) | | Sí |
+
+Ningún grupo pierde plata en total: sacar uno solo sirve si en datos nuevos da negativo.
+
+## Candidatos fijados para diciembre (fuera de muestra)
+
+1. **No entrar entre 90 y 60 s restantes** (o pedir más ventaja ahí).
+2. **No entrar si el ask subió ≥ 2¢ en los 3 s antes** (perseguir un precio que ya se mueve en contra).
+
+Criterio (se decide al final de diciembre, solo con operaciones del 02/12 en adelante, REST +200 ms):
+el grupo que se saca tiene ≥ 30 operaciones, P&L negativo, y la diferencia contra el resto da z ≥ 2.
+Además el backtest CORTES2 (60-90 s) no tiene que contradecirlo. Si se cumple, se prueba primero en paper
+(cuenta B paralela con el filtro) antes de tocar el vivo. No se cambian tamaños ni límites.
+
+## Cómo se juntan los datos
+
+En cada chequeo semanal se bajan los intentos de B ([PAPER-B]) de la semana y se agregan a `datos/` antes de que
+Railway los borre. Para el vivo de enero, el registro por operación suma spread, mercado anterior y distancia al strike.
