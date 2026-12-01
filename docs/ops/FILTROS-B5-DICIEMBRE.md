@@ -23,6 +23,19 @@ Ningún grupo pierde plata en total: sacar uno solo sirve si en datos nuevos da 
 1. **No entrar entre 90 y 60 s restantes** (o pedir más ventaja ahí).
 2. **No entrar si el ask subió ≥ 2¢ en los 3 s antes** (perseguir un precio que ya se mueve en contra).
 
+3. **No entrar con BTC quieto**: si en los últimos 30 min (6 mercados) BTC se movió en promedio menos de ~$41 por mercado
+   (de strike a strike). Del 26/11 al 01/12 (108 operaciones cruzadas con el strike): volatilidad baja −$6.03 (53 %),
+   media +$22.37 (58 %), alta +$40.27 (69 %). Sale de los [STRIKE] de cada mercado, sin tocar código.
+
+### Strike contra precio (01/12, 1630 mercados del 25/11 al 01/12)
+
+- El strike es siempre el TWAP de Chainlink (0 de 1630 con otra fuente) y reconstruye el ganador de las 108 operaciones (108 de 108).
+- Las operaciones se definen por poco: la mitad de las pérdidas (20 de 43) y 24 de 65 ganadas terminaron a menos de $10
+  de BTC del strike; 40 de 43 pérdidas a menos de $25. Es un juego cerca del strike: el ruido pesa.
+- La diferencia Binance − strike al abrir (base ~$55-70) no se relaciona con el resultado.
+- El precio justo del modelo está calibrado donde importa: dice 0.69 y gana 0.67; dice 0.81 y gana 0.80 (12 días, 217 ops).
+  En 0.45-0.60 sobreestima (dice 0.54, gana 0.49) pero igual gana porque paga 0.41: no es filtro.
+
 Criterio (se decide al final de diciembre, solo con operaciones del 02/12 en adelante, REST +200 ms):
 el grupo que se saca tiene ≥ 30 operaciones, P&L negativo, y la diferencia contra el resto da z ≥ 2.
 Además el backtest CORTES2 (60-90 s) no tiene que contradecirlo. Si se cumple, se prueba primero en paper
