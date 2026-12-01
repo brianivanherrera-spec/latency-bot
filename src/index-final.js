@@ -962,6 +962,17 @@ async function main() {
     paperB.start();
     logger.info(`[PAPER-B] ✅ Cuenta B activa — ${paperB.describe()}`);
     logger.info(paperB.summary());
+    if (process.env.PAPER_B_FILTERS !== 'off') {
+      try {
+        const { PaperBFilters } = require('./paper-b-filters');
+        const bFilters = new PaperBFilters();
+        shadow.setBFilters(bFilters);
+        paperB.onAttempt = (pos, m) => bFilters.onAttempt(pos, m);
+        bFilters.start();
+        logger.info(`[B-FILTROS] ✅ ${bFilters.describe()}`);
+        logger.info(bFilters.summary());
+      } catch (e) { logger.warn(`[B-FILTROS] no arrancó (B sigue igual): ${e.message}`); }
+    }
   }
   // Paper CAL: cuenta de paper de la señal de calibración de BTC 5 min (bitácora 16/11). PAPER_CAL_ENABLED=false la apaga.
   if (shadow && process.env.PAPER_CAL_ENABLED !== 'false') {

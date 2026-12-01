@@ -41,6 +41,16 @@ el grupo que se saca tiene ≥ 30 operaciones, P&L negativo, y la diferencia con
 Además el backtest CORTES2 (60-90 s) no tiene que contradecirlo. Si se cumple, se prueba primero en paper
 (cuenta B paralela con el filtro) antes de tocar el vivo. No se cambian tamaños ni límites.
 
+## "B con filtros" en el bot (deploy del 01/12, pedido del usuario)
+
+`src/paper-b-filters.js` observa cada intento de B **sin cambiar a B** (B decide, opera y cuenta igual; un test
+verifica que el estado de B es idéntico con y sin el observador). Por cada intento anota spread, distancia al strike
+(z del modelo y ~dólares), volatilidad de 30 min, mercado anterior a favor/en contra, tendencia del ask y qué filtros
+lo sacarían (línea [B-FILTROS]). Al resolverse lleva, con el libro REST a +200 ms, "B sin las que saca" y "las que
+saca" para F1 (90-60 s), F2 (ask subiendo ≥ 2¢), F3 (BTC quieto, < $41) y F123 (los tres). Resumen cada hora en
+[B-FILTROS]; estado en /data/paper-b-filters.json; cada operación con todos los datos en /data/paper-b-ops.jsonl.
+PAPER_B_FILTERS=off lo apaga. Los datos de diciembre de esta cuenta son la prueba fuera de muestra.
+
 ## Cómo se juntan los datos
 
 En cada chequeo semanal se bajan los intentos de B ([PAPER-B]) de la semana y se agregan a `datos/` antes de que

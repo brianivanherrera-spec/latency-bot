@@ -85,6 +85,7 @@ class PaperB {
     this.markets = new Map(); // gammaId → { anchor, tried, inWin, withData, best }
     this._last = null;        // mercado en curso (para reportarlo cuando empieza el siguiente)
     this._timers = [];
+    this.onAttempt = null; // observador opcional (src/paper-b-filters.js): solo mira, no cambia nada de B
   }
 
   fee(p) { return this.cfg.feeRate * p * (1 - p); }
@@ -254,6 +255,7 @@ class PaperB {
       try { if (this.probe) two = ` | WS2 (medición): al decidir ${this.probe.vs(w0, ask, pos.restAsk0)}; a +${c.delayMs}ms ${this.probe.vs(w400, b400.ask, pos.restAsk400)}`; } catch (_) {}
       logger.info(`[PAPER-B] REST: al decidir ask ${px(pos.restAsk0)} (WS ${px(ask)}${pos.restMs0 != null ? `; respuesta en ${pos.restMs0} ms` : ''}) | a +${c.delayMs}ms ${px(pos.restAsk400)} (WS ${px(b400.ask)}), ${sz ?? 'n/a'} acciones hasta $${limit} → con REST ${pos.restFill == null ? 'sin dato' : pos.restFill ? `llenaba a $${pos.restPaid}` : 'no llenaba'} (paper: ${filled ? 'lleno' : 'no'}) | retraso del WS al decidir ${lag0 ?? 'n/a'} ms${phantom ? ' | PRECIO VIEJO del WS al decidir: entró igual (se cuenta aparte)' : ''} | REST a +${c.checkMs}ms: ${px(pos.restAsk200)} (WS ${px(b200.ask)}), ${sz2 ?? 'n/a'} acciones hasta $${limit} → ${pos.restFill200 == null ? 'sin dato' : pos.restFill200 ? `llenaba a $${pos.restPaid200}` : 'no llenaba'}${two}`);
     }
+    try { this.onAttempt?.(pos, m); } catch (_) { /* el observador nunca frena a B */ }
     return pos;
   }
 
