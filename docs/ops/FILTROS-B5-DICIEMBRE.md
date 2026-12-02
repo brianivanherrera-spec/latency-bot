@@ -40,6 +40,13 @@ Ningún grupo pierde plata en total: sacar uno solo sirve si en datos nuevos da 
    filtros): z del modelo < 0.25 (~menos de $6-8 de distancia a favor). En esas 16: z < 0.25 3-3, z ≥ 0.25 10-0. Las
    3 pérdidas seguidas del 02/12 09:43-10:11 ARG estaban a z 0.02, −0.04 y 0.13. Se evalúa solo con las operaciones
    **posteriores** a este registro (la z ya queda anotada en cada operación; no hace falta código).
+   **Actualizado el 02/12 ~12:00 ARG (pedido del usuario):** F4 pasa a tener su propia cuenta en B con filtros y se mide
+   con el precio real de Chainlink (el que usa Polymarket) al decidir: saca la entrada si BTC está a menos de $6 a favor
+   del lado comprado (PAPER_B_FILTER_NEAR); sin dato de Chainlink usa z < 0.25. Cada intento anota además el movimiento
+   de BTC en los últimos 10 s (a favor/en contra), solo como dato para buscar el "movimiento anticipado".
+   Respaldo previo en los datos (todo dentro de muestra, solo indicio): las 16 primeras operaciones (z < 0.25: 3-3;
+   z ≥ 0.25: 10-0); en 12 días, con el modelo cerca de 50 % (precio justo 0.45-0.60, BTC cerca del strike) B ganó 49 %
+   de 70 contra 67-80 % en el resto, aunque igual dejó +$28 porque compra barato ahí.
 
 Criterio (se decide al final de diciembre, solo con operaciones del 02/12 en adelante, REST +200 ms):
 el grupo que se saca tiene ≥ 30 operaciones, P&L negativo, y la diferencia contra el resto da z ≥ 2.

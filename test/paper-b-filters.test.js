@@ -35,7 +35,9 @@ async function runB(withFilters, dir) {
   const start = 1_800_000_000_000;
   const m = { gammaId: 'g9', yesTokenId: 'Y', noTokenId: 'N', startTs: start, endTs: start + 300000, question: 'mercado g9', strike: 60000, strikeSource: 'chainlink_twap_60s' };
   if (withFilters) {
-    bf = new PaperBFilters({ stateFile: path.join(dir, 'paper-b-filters.json'), env: {}, fetchFn: fakeFetch });
+    // Chainlink: BTC a $4 arriba del strike (pegado), venía de $60010 hace 10 s (+$ -6 para UP: en contra)
+    bf = new PaperBFilters({ stateFile: path.join(dir, 'paper-b-filters.json'), env: {}, fetchFn: fakeFetch,
+      spotFn: () => ({ now: 60004, last: { ts: 0, value: 60003 }, ago10: 60010 }) });
     pb.onAttempt = (pos, mm) => bf.onAttempt(pos, mm);
     // 6 mercados anteriores, BTC quieto: |Δ| de $20 por mercado; el anterior bajó (60020 → 60000 del actual)
     const ks = [60120, 60100, 60080, 60060, 60040, 60020];
@@ -70,7 +72,13 @@ async function runB(withFilters, dir) {
   assert.strictEqual(op.prev, 'en contra', 'el anterior bajó y B compró UP');
   assert.strictEqual(op.spread, 0.01);
   assert.ok(op.z > 0 && op.distUsd > 0, 'distancia al strike a favor');
-  assert.deepStrictEqual(op.skips, ['F1', 'F3', 'F123'], '75 s y BTC quieto; ask estable');
+  assert.deepStrictEqual([op.btc, op.K, op.distCl, op.mov10], [60004, 60000, 4, -6], 'Chainlink al decidir, a favor de UP');
+  assert.deepStrictEqual(op.skips, ['F1', 'F3', 'F123', 'F4'], '75 s, BTC quieto y pegado al strike; ask estable');
+  assert.strictEqual(bf.state.f.F4.out.n, 1);
+  // Sin Chainlink (o si falla) F4 usa la z y la operación se registra igual
+  const noCl = new PaperBFilters({ stateFile: path.join(d2, 'x.json'), env: {}, spotFn: () => { throw new Error('sin clSpot'); } });
+  const f2 = noCl.features({ gammaId: 'zz', side: 'DOWN', secsLeft: 100, trend: 0 }, { strike: 60000 });
+  assert.deepStrictEqual([f2.btc, f2.distCl, f2.mov10], [null, null, null]);
   assert.strictEqual(bf.state.f.F1.out.n, 1);
   assert.strictEqual(bf.state.f.F2.kept.n, 1);
   assert.ok(bf.state.f.F1.out.pnl > 0 && bf.state.f.F1.out.pnl === bf.state.base.pnl);

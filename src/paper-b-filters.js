@@ -16,6 +16,10 @@
  *   F2  no entrar si el ask subió ≥ 2¢ en los 3 s antes
  *   F3  no entrar con BTC quieto: volatilidad 30 min < PAPER_B_FILTER_VOL ($41)
  *   F123 los tres juntos
+ *   F4  no entrar con BTC pegado al strike: a menos de PAPER_B_FILTER_NEAR ($6) a favor según Chainlink, o z < 0.25
+ *       sin dato de Chainlink (agregado el 02/12; cuenta desde ese deploy y no entra en F123)
+ * Desde el 02/12 cada intento anota además BTC de Chainlink al decidir (el precio que usa Polymarket), su distancia
+ * real al strike y cuánto se movió en los últimos 10 s, las dos a favor del lado comprado.
  * Cada filtro lleva "B sin las que saca" y "las que saca", con el llenado y el precio del libro REST a +200 ms
  * (la cuenta de B que más se parece a una orden real). Se resuelve con el ganador oficial de Gamma, como B.
  * Estado en DATA_DIR/paper-b-filters.json; cada operación resuelta, con todos los datos, en DATA_DIR/paper-b-ops.jsonl.
@@ -51,13 +55,16 @@ const FILTERS = [
   { id: 'F3', txt: 'sin BTC quieto', skip: (f, c) => f.vol30 != null && f.vol30 < c.vol },
 ];
 FILTERS.push({ id: 'F123', txt: 'los tres', skip: (f, c) => FILTERS.slice(0, 3).some(x => x.skip(f, c)) });
+FILTERS.push({ id: 'F4', txt: 'sin BTC pegado al strike', skip: (f, c) => (f.distCl != null ? f.distCl < c.near : f.z != null && f.z < 0.25) });
 
 class PaperBFilters {
-  constructor({ stateFile, env = process.env, fetchFn = globalThis.fetch } = {}) {
+  // spotFn() → { now, last: { ts, value }, ago10 }: BTC de Chainlink (proyectado al momento, último publicado y 10 s antes)
+  constructor({ stateFile, env = process.env, fetchFn = globalThis.fetch, spotFn = null } = {}) {
+    this.spotFn = spotFn;
     this.stateFile = stateFile || path.join(env.DATA_DIR || '/data', 'paper-b-filters.json');
     this.opsFile = path.join(path.dirname(this.stateFile), 'paper-b-ops.jsonl');
     this.fetch = fetchFn;
-    this.cfg = { vol: num(env.PAPER_B_FILTER_VOL, 41), feeRate: num(env.TAKER_FEE_RATE, 0.072) };
+    this.cfg = { vol: num(env.PAPER_B_FILTER_VOL, 41), near: num(env.PAPER_B_FILTER_NEAR, 6), feeRate: num(env.TAKER_FEE_RATE, 0.072) };
     this.strikes = new Map();   // inicio del mercado (ms) → strike (TWAP de Chainlink)
     this.last = new Map();      // gammaId → última muestra { T, yesBid, yesAsk, p, sigma, K }
     this.state = this._load();
@@ -68,7 +75,7 @@ class PaperBFilters {
   fee(p) { return this.cfg.feeRate * p * (1 - p); }
 
   describe() {
-    return `observa a B sin cambiarlo: ${FILTERS.map(f => `${f.id} ${f.txt}`).join(', ')} (BTC quieto = |Δ| medio de strike a strike en 30 min < $${this.cfg.vol}); cuentas con el libro REST a +200 ms`;
+    return `observa a B sin cambiarlo: ${FILTERS.map(f => `${f.id} ${f.txt}`).join(', ')} (BTC quieto = |Δ| medio de strike a strike en 30 min < $${this.cfg.vol}; pegado = a menos de $${this.cfg.near} a favor según Chainlink); cuentas con el libro REST a +200 ms`;
   }
 
   start() {
@@ -113,7 +120,17 @@ class PaperBFilters {
       const k0 = this.strikes.get(start - 300000), k1 = this.strikes.get(start);
       if (k0 != null && k1 != null && k1 !== k0) prev = (k1 > k0 ? 'UP' : 'DOWN') === pos.side ? 'a favor' : 'en contra';
     }
-    return { sl: pos.secsLeft, trend: pos.trend ?? null, spread, z: z == null ? null : +z.toFixed(2), distUsd, vol30, prev };
+    // BTC de Chainlink al decidir: distancia real al strike y movimiento de los últimos 10 s, a favor del lado comprado
+    let btc = null, distCl = null, mov10 = null;
+    try {
+      const cl = this.spotFn ? this.spotFn() : null;
+      btc = cl?.now ?? cl?.last?.value ?? null;
+      const sg = pos.side === 'UP' ? 1 : -1;
+      if (btc != null && K != null) distCl = +((btc - K) * sg).toFixed(1);
+      if (btc != null && cl?.ago10 != null) mov10 = +((btc - cl.ago10) * sg).toFixed(1);
+      if (btc != null) btc = +btc.toFixed(2);
+    } catch (_) { btc = null; distCl = null; mov10 = null; /* sin dato de Chainlink: F4 usa la z */ }
+    return { sl: pos.secsLeft, trend: pos.trend ?? null, spread, z: z == null ? null : +z.toFixed(2), distUsd, vol30, prev, btc, K, distCl, mov10 };
   }
 
   // Hook de B: un intento terminado (con el libro REST a +200 ms ya pedido)
@@ -129,7 +146,8 @@ class PaperBFilters {
     if (this.state.open.length > 100) this.state.open.shift();
     this._save();
     const fx = v => (v == null ? 'n/a' : v);
-    logger.info(`[B-FILTROS] ${pos.side} ${pos.market} | ${f.sl} s | spread ${f.spread == null ? 'n/a' : `${Math.round(f.spread * 100)}¢`} | distancia al strike z ${fx(f.z)} (~$${fx(f.distUsd)}) | BTC 30 min $${fx(f.vol30)} por mercado | anterior ${fx(f.prev)} | ask 3 s antes ${f.trend == null ? 'n/a' : `${f.trend >= 0 ? '+' : ''}${Math.round(f.trend * 100)}¢`} | ${skips.length ? `lo sacarían: ${skips.join(', ')}` : 'ningún filtro lo saca'}`);
+    const sgn = v => (v == null ? 'n/a' : `${v >= 0 ? '+' : '−'}$${Math.abs(v).toFixed(1)}`);
+    logger.info(`[B-FILTROS] ${pos.side} ${pos.market} | ${f.sl} s | spread ${f.spread == null ? 'n/a' : `${Math.round(f.spread * 100)}¢`} | BTC Chainlink ${f.btc == null ? 'n/a' : `$${f.btc.toFixed(2)}`} vs strike ${f.K == null ? 'n/a' : `$${f.K.toFixed(2)}`}: ${sgn(f.distCl)} a favor | BTC últimos 10 s ${sgn(f.mov10)} a favor | distancia al strike z ${fx(f.z)} (~$${fx(f.distUsd)}) | BTC 30 min $${fx(f.vol30)} por mercado | anterior ${fx(f.prev)} | ask 3 s antes ${f.trend == null ? 'n/a' : `${f.trend >= 0 ? '+' : ''}${Math.round(f.trend * 100)}¢`} | ${skips.length ? `lo sacarían: ${skips.join(', ')}` : 'ningún filtro lo saca'}`);
     return rec;
   }
 

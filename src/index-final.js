@@ -965,7 +965,8 @@ async function main() {
     if (process.env.PAPER_B_FILTERS !== 'off') {
       try {
         const { PaperBFilters } = require('./paper-b-filters');
-        const bFilters = new PaperBFilters();
+        // BTC de Chainlink al decidir (clSpot y chainlinkNowcast se definen más abajo; solo se usan cuando B intenta)
+        const bFilters = new PaperBFilters({ spotFn: () => ({ now: chainlinkNowcast(), last: clSpot.getLast(), ago10: clSpot.getPriceAt(Date.now() - 10000) }) });
         shadow.setBFilters(bFilters);
         paperB.onAttempt = (pos, m) => bFilters.onAttempt(pos, m);
         bFilters.start();
