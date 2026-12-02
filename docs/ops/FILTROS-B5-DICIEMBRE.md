@@ -36,6 +36,11 @@ Ningún grupo pierde plata en total: sacar uno solo sirve si en datos nuevos da 
 - El precio justo del modelo está calibrado donde importa: dice 0.69 y gana 0.67; dice 0.81 y gana 0.80 (12 días, 217 ops).
   En 0.45-0.60 sobreestima (dice 0.54, gana 0.49) pero igual gana porque paga 0.41: no es filtro.
 
+4. **No entrar con BTC pegado al strike** (fijado el 02/12 11:30 ARG, después de las primeras 16 operaciones de B con
+   filtros): z del modelo < 0.25 (~menos de $6-8 de distancia a favor). En esas 16: z < 0.25 3-3, z ≥ 0.25 10-0. Las
+   3 pérdidas seguidas del 02/12 09:43-10:11 ARG estaban a z 0.02, −0.04 y 0.13. Se evalúa solo con las operaciones
+   **posteriores** a este registro (la z ya queda anotada en cada operación; no hace falta código).
+
 Criterio (se decide al final de diciembre, solo con operaciones del 02/12 en adelante, REST +200 ms):
 el grupo que se saca tiene ≥ 30 operaciones, P&L negativo, y la diferencia contra el resto da z ≥ 2.
 Además el backtest CORTES2 (60-90 s) no tiene que contradecirlo. Si se cumple, se prueba primero en paper
