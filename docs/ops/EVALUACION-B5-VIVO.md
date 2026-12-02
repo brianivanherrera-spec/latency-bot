@@ -70,3 +70,11 @@ Comisiones: el bot descuenta 0.072·p·(1−p) por acción; Gamma publica para B
 1. OK para escribir el código del vivo (sección 5), apagado por defecto.
 2. Límites de pérdida exactos (sugerido −$15 por día, pausa debajo de $30).
 3. Fecha de prendido y que la wallet esté fondeada con $60. **(01/12: el usuario indica primeros días de enero 2027.)**
+
+## 9. Subir el tamaño (02/12, consulta del usuario)
+
+- Con la cuenta en ~$120: **~$10 por operación en el mismo bot, una sola orden** (no un segundo bot ni dos órdenes de $5:
+  compiten por el mismo libro y salen igual o peor). Orden límite tipo "llena lo que pueda y cancela el resto" (FAK).
+- Liquidez medida con el libro REST a +200 ms en 138 intentos (26/11-01/12): con el ask dentro del límite (124), llenaban
+  completas 122 a $5, **122 a $10** y 117 a $20; mediana ~1.160 acciones hasta el límite (una orden de $10 pide ~16-20).
+- Límites de pérdida escalados con el tamaño (sugerido −$30 por día, pausa debajo de $60). Decisión del usuario.
