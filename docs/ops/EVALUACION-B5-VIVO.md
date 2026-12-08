@@ -47,6 +47,7 @@ Comisiones: el bot descuenta 0.072·p·(1−p) por acción; Gamma publica para B
 - [ ] **Límites de pérdida** (los decide el usuario; sugerido): cortar el día en −$15, pausar si la cuenta baja de $30.
 - [ ] No mandar orden si el WS está atrasado o reconectando; confirmar el precio con el libro REST antes.
 - [ ] Comisión leída de Gamma por mercado (feeSchedule) en vez de 0.072 fijo.
+- [ ] CLOB V2: SDK y órdenes firmadas V2; desde el 14/12 GET /orders y open-orders sin filtro asset_id/token_id (changelog de Polymarket).
 - [ ] Reconciliar con el saldo real de la wallet al arrancar y cada hora; cobro de ganadoras verificado.
 - [ ] Registro por operación: ventaja, precio justo, spread, ask de 3 s antes, ask a +200 ms, precio real pagado, resultado, configuración.
 - [ ] Respaldo del estado (ya está) y sacar el conteo book_override/book_phantom del [LOOP] (CPU).
@@ -69,7 +70,7 @@ Comisiones: el bot descuenta 0.072·p·(1−p) por acción; Gamma publica para B
 
 1. OK para escribir el código del vivo (sección 5), apagado por defecto.
 2. Límites de pérdida exactos (sugerido −$15 por día, pausa debajo de $30).
-3. Fecha de prendido y que la wallet esté fondeada con $60. **(01/12: el usuario indica primeros días de enero 2027.)**
+3. Fecha de prendido y que la wallet esté fondeada con $60. **(01/12: el usuario indica primeros días de enero 2027.)** **(08/12: el usuario la pasa a febrero 2027: más datos en paper primero. Desde el 08/12 solo corre B en paper; ver CONFIG-B5.md.)**
 
 ## 9. Subir el tamaño (02/12, consulta del usuario)
 
