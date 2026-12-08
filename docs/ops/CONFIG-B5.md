@@ -1,0 +1,33 @@
+# Configuración de B5 que está ganando (guardada el 08/12/2026, pedido del usuario)
+
+Es la regla de la cuenta B en paper (mercados "Bitcoin Up or Down" de 5 min de Polymarket) tal como corre desde el
+deploy del 02/12 15:10 UTC. El código es el del commit `d097e16` (último cambio en `src/` y `scripts/`; los commits
+posteriores son solo docs). Línea de arranque del bot (08/12 19:39 UTC, configuración efectiva con las variables de Railway):
+
+> [PAPER-B] ✅ Cuenta B activa — regla anclada: ventaja ≥ 8 pts neta de comisión, ask $0.30-$0.70, 120-30 s restantes,
+> $5 por operación (límite = precio justo − comisión − 2 pts, tope $0.72), fill a +400 ms (registro a +200 ms);
+> precio viejo del WS (REST al decidir más de 2¢ arriba): solo se mide
+
+| Parámetro | Valor | Dónde |
+|---|---|---|
+| Señal | precio justo **anclado** (mid de Polymarket + lo que se movió el modelo de Chainlink desde el último cambio del mid) | `src/shadow.js`, `src/paper-b.js` |
+| Ventaja mínima | 8 pts, neta de comisión | `PAPER_B_EDGE` (0.08) |
+| Rango del ask | $0.30 a $0.70 | `PAPER_B_MIN_ASK` / `PAPER_B_MAX_ASK` |
+| Momento | de 120 a 30 s antes del cierre, un intento por mercado | `PAPER_B_TMAX` / `PAPER_B_TMIN` |
+| Tamaño | ~$5 por operación | `PAPER_B_STAKE` |
+| Límite de la orden | precio justo − comisión − 2 pts, tope $0.72 | `PAPER_B_LIMIT=fair`, `PAPER_B_LIMIT_MARGIN` (0.02) |
+| Llenado en paper | libro a +400 ms (además se mide con el libro REST a +200 ms) | `PAPER_B_DELAY_MS`, `PAPER_CHECK_MS` |
+| Comisión usada | 0.072·p·(1−p) por acción (conservador) | `TAKER_FEE_RATE` |
+| Resolución | ganador oficial de Gamma | `src/paper-b.js` |
+| Filtros | **ninguno**. F1-F4 solo se miden en "B con filtros" (`src/paper-b-filters.js`), no cambian a B | `PAPER_B_FILTERS` |
+
+**Comisión real (Gamma, 08/12):** `feeType="crypto_btc_5m_15m_fees"`, `feeSchedule={"rate":0.05,"takerOnly":true,"rebateRate":0.2}`.
+Desde el 20/11 Polymarket cobra 0.05·p·(1−p) en los Up/Down de BTC de 5 y 15 min; el bot sigue descontando 0.072 (antes
+0.07). No se cambia para no tocar la regla que viene ganando: el paper queda un poco conservador (~$0.05 menos por
+operación). Para el vivo, la comisión se lee del mercado.
+
+**Desde el 08/12 solo corre B** (pedido del usuario): `SERIES_SHADOW_ETH=off` (sin sombras ni cuenta B15 de ETH) y
+`PAPER_B15=off` (sin cuenta B15 BTC; la sombra de BTC 15 min sigue para el backtest). CAL sigue apagada. A no tiene
+interruptor propio: sigue en paper pero sale de los informes. **Vivo: febrero 2027.**
+
+Para volver a esta configuración: desplegar `d097e16` (o cualquier commit posterior que no toque `src/`) con estas variables.
