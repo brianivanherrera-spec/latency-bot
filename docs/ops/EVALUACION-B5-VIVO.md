@@ -47,7 +47,7 @@ Comisiones: el bot descuenta 0.072·p·(1−p) por acción; Gamma publica para B
 - [ ] **Límites de pérdida** (los decide el usuario; sugerido): cortar el día en −$15, pausar si la cuenta baja de $30.
 - [ ] No mandar orden si el WS está atrasado o reconectando; confirmar el precio con el libro REST antes.
 - [ ] Comisión leída de Gamma por mercado (feeSchedule) en vez de 0.072 fijo.
-- [ ] CLOB V2: SDK y órdenes firmadas V2; desde el 14/12 GET /orders y open-orders sin filtro asset_id/token_id (changelog de Polymarket).
+- [ ] CLOB V2: SDK y órdenes firmadas V2; desde el 14/12 GET /orders y open-orders sin filtro asset_id/token_id; GET /data/orders con asset_id exige también market (si no, 400); associate_trades deprecado, no usarlo para seguir llenados (changelog de Polymarket). El bot en paper no usa ninguno.
 - [ ] Reconciliar con el saldo real de la wallet al arrancar y cada hora; cobro de ganadoras verificado.
 - [ ] Registro por operación: ventaja, precio justo, spread, ask de 3 s antes, ask a +200 ms, precio real pagado, resultado, configuración.
 - [ ] Respaldo del estado (ya está) y sacar el conteo book_override/book_phantom del [LOOP] (CPU).
