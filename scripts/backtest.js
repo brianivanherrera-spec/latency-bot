@@ -34,6 +34,7 @@ const IN = process.argv[2] || path.join(DATA_DIR, 'shadow-ticks.jsonl');
 const OUT = process.argv[3] || path.join(DATA_DIR, 'backtest-report.json');
 const FEE = parseFloat(process.env.TAKER_FEE_RATE || '0.072');
 const { normCdf } = require('../src/fair-value');
+const wsStale = require('../src/ws-stale');
 // Piso de σ del modo blend del modelo FAIR (src/index-final.js), en unidades de las columnas sigma_*_e6
 const SIGMA_FLOOR_E6 = parseFloat(process.env.FAIR_SIGMA_FLOOR || '3e-5') * 1e6;
 const fee = p => FEE * p * (1 - p);
@@ -206,10 +207,17 @@ function loadLiveAttempts(files) {
     for (const line of txt.split('\n')) {
       let a; try { a = JSON.parse(line); } catch { continue; }
       if (!a || !Number.isFinite(a.start) || !Number.isFinite(a.ask200) || !Number.isFinite(a.sl) || !a.side) continue;
+      if (a.wsStale) continue; // intento con el WS de Polymarket sin datos (bitácora 14/12): su REST no es una referencia
       if (!byStart.has(a.start)) byStart.set(a.start, { side: a.side, sl: a.sl, ask200: a.ask200 });
     }
   }
   return byStart;
+}
+// Mercados que se cruzan con un intervalo de WS sin datos (src/ws-stale.js: el incidente del 14/12 y cada reconexión
+// del watchdog desde ese deploy): el libro grabado estaba congelado y no es una referencia → afuera del backtest
+function dropWsStale(markets, intervals) {
+  const kept = markets.filter(mk => !wsStale.overlaps(intervals, mk.start, mk.start + 300000));
+  return { kept, dropped: markets.length - kept.length };
 }
 function attachLive(markets, byStart) {
   let n = 0;
@@ -740,12 +748,15 @@ function evGrid(markets) {
   }).sort((x, y) => x.k < y.k ? -1 : 1);
 }
 
-module.exports = { load, inputFiles, depthSplit, loadLiveAttempts, attachLive, liveAttemptFiles, firstFire, entry, evaluate, limitExec, fairLimitOf, fairLimitExec, btcSeries, priceAt, trendSplit, anchorSplit, byDay,
+module.exports = { dropWsStale, load, inputFiles, depthSplit, loadLiveAttempts, attachLive, liveAttemptFiles, firstFire, entry, evaluate, limitExec, fairLimitOf, fairLimitExec, btcSeries, priceAt, trendSplit, anchorSplit, byDay,
   normInv, blendP, fireRecords, cutStats, cutStats2, makerExec, modelVsMarket };
 if (require.main === module) (async () => {
   const t0 = Date.now();
   const inputs = inputFiles(IN);
-  const markets = await load(inputs);
+  const loaded = await load(inputs);
+  const ws = dropWsStale(loaded, wsStale.load(wsStale.fileOf(path.dirname(IN))));
+  const markets = ws.kept;
+  if (ws.dropped) console.log(`[BACKTEST-WS] ${ws.dropped} mercados afuera por el WS de Polymarket sin datos (libro congelado; src/ws-stale.js)`);
   const liveMatched = attachLive(markets, loadLiveAttempts(liveAttemptFiles(IN)));
   const cut = Math.floor(markets.length * 0.6);
   const train = markets.slice(0, cut), test = markets.slice(cut);

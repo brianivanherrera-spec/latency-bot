@@ -880,6 +880,9 @@ class PolymarketWS {
     return true;
   }
 
+  // ms desde la última reconexión del watchdog (null si nunca hubo): el WS estuvo sin datos hace poco
+  msSinceWatchdog(now = Date.now()) { return this._lastWatchdogReconnect ? now - this._lastWatchdogReconnect : null; }
+
   // Edad del top de un token en la principal (ms desde el último mensaje que lo fijó; null sin top)
   getTopAge(tokenId) {
     const r = this._topOfBook.get(tokenId);
@@ -892,6 +895,7 @@ class PolymarketWS {
     if (now - this._lastWatchdogReconnect < 10000) return false;
     this._lastWatchdogReconnect = now;
     logger.warn(`[POLY-WS] [WATCHDOG] ${reason} — reconectando`);
+    try { this.onWatchdog?.(now, reason); } catch (_) { /* observador (src/ws-stale.js): nunca frena al WS */ }
     this._handshakeAt = now; this._lastDataAt = now; this._gotBookSinceHandshake = false;
     this._lagRun = 0; this._lagCur = null; this._lagDone = null;
     this._forceReconnect();

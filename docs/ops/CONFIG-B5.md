@@ -31,3 +31,8 @@ operación). Para el vivo, la comisión se lee del mercado.
 interruptor propio: sigue en paper pero sale de los informes. **Vivo: febrero 2027.**
 
 Para volver a esta configuración: desplegar `d097e16` (o cualquier commit posterior que no toque `src/`) con estas variables.
+
+**14/12/2026 — deploy de observadores (la regla de B NO cambia):** se agregan O1 y O3 (`docs/ops/OBSERVADORES-O1-O3.md`),
+el registro de horas con el WS de Polymarket sin datos y el resumen del mes de los filtros. La decisión, el llenado y el
+P&L de B son los mismos; lo único nuevo en B es que un intento con el WS sin datos queda marcado y no suma en las cuentas
+con el libro REST (REST y REST +200 ms) ni en B con filtros. Con `PAPER_B_VARIANTS=off` no corren O1/O3.

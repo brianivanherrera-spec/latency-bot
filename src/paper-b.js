@@ -57,11 +57,19 @@ const trendTxt = pos => {
 };
 
 class PaperB {
-  constructor({ polyWs, probe = null, stateFile, env = process.env, fetchFn = globalThis.fetch } = {}) {
+  // tag/name/overrides/attFile/summaryMin/reportNoEntry: para los observadores O1 y O3 (misma clase, otra regla y otros
+  // archivos; ver src/paper-b-variants.js). B se crea sin ellos y queda igual que siempre.
+  constructor({ polyWs, probe = null, stateFile, attFile = null, env = process.env, fetchFn = globalThis.fetch,
+    tag = 'PAPER-B', name = 'B', overrides = {}, summaryMin = 5, reportNoEntry = true } = {}) {
+    this.tag = tag;
+    this.name = name;
+    this.log = tag === 'PAPER-B' ? logger : new Logger(tag);
+    this.summaryMin = summaryMin;
+    this.reportNoEntry = reportNoEntry;
     this.poly = polyWs;
     this.probe = probe; // segunda conexión al WS: solo registro, no cambia la decisión ni el fill
     this.stateFile = stateFile || path.join(env.DATA_DIR || '/data', 'paper-b.json');
-    this.attFile = path.join(path.dirname(this.stateFile), 'paper-b-attempts.jsonl');
+    this.attFile = attFile || path.join(path.dirname(this.stateFile), 'paper-b-attempts.jsonl');
     this.fetch = fetchFn;
     const c = this.cfg = {
       edge: num(env.PAPER_B_EDGE, 0.08), lo: num(env.PAPER_B_MIN_ASK, 0.30), hi: num(env.PAPER_B_MAX_ASK, 0.70),
@@ -76,7 +84,15 @@ class PaperB {
       // Segunda conexión al decidir (bitácora 16/10 ~04:30 ARG): otro ask (≥ STALE_GUARD_TOL) con un dato al menos
       // STALE_GUARD_MS más nuevo que el de la principal = principal congelada. on = no entra; por defecto solo se mide
       ws2Guard: env.STALE_GUARD === 'on', ws2Tol: num(env.STALE_GUARD_TOL, 0.02), ws2Ms: num(env.STALE_GUARD_MS, 1000),
+      // Precio justo: 'anchored' (la regla B) o 'model' (p del modelo tal cual; observador O3) y p mínima del modelo
+      // para el lado comprado (O3: 0.8413 = BTC ya a ≥ 1 desvío del strike a favor). B: anchored y 0.
+      fair: 'anchored', minModelP: 0,
+      // WS sin datos (bitácora 14/12): una reconexión del watchdog del WS de Polymarket hace menos de wsWatchdogMs.
+      // Solo registro: el intento queda marcado y no cuenta en las cuentas con el libro REST ni en B con filtros
+      // (B decide y llena con el WS igual que siempre). No se usa la edad del top: en mercados quietos es normal
+      wsWatchdogMs: num(env.PAPER_B_WS_WATCHDOG_MS, 60000),
     };
+    Object.assign(c, overrides);
     c.checkMs = Math.min(c.delayMs, Math.max(0, num(env.PAPER_CHECK_MS, 200)));
     c.cap = round2(c.hi + 0.02);
     this.restCheck = env.PAPER_REST_CHECK !== 'false';
@@ -96,13 +112,14 @@ class PaperB {
     const tol = Math.round(c.restGuardTol * 100);
     const guard = !this.restCheck ? '' : c.restGuard ? `; no entra si el REST al decidir está más de ${tol}¢ arriba del WS` : `; precio viejo del WS (REST al decidir más de ${tol}¢ arriba): solo se mide`;
     const g2 = !this.probe ? '' : `; segunda conexión distinta al decidir (≥ ${Math.round(c.ws2Tol * 100)}¢ y dato ≥ ${c.ws2Ms} ms más nuevo): ${c.ws2Guard ? 'no entra' : 'solo se mide'}`;
-    return `regla anclada: ventaja ≥ ${Math.round(c.edge * 100)} pts neta de comisión, ask $${c.lo.toFixed(2)}-$${c.hi.toFixed(2)}, ${c.tMax}-${c.tMin} s restantes, $${c.stake} por operación (${lim}, tope $${c.cap.toFixed(2)}), fill a +${c.delayMs} ms (registro a +${c.checkMs} ms)${guard}${g2}`;
+    const rule = c.fair === 'model' ? `precio justo = modelo${c.minModelP > 0 ? ` con p del lado ≥ ${c.minModelP}` : ''}` : 'regla anclada';
+    return `${rule}: ventaja ≥ ${Math.round(c.edge * 100)} pts neta de comisión, ask $${c.lo.toFixed(2)}-$${c.hi.toFixed(2)}, ${c.tMax}-${c.tMin} s restantes, $${c.stake} por operación (${lim}, tope $${c.cap.toFixed(2)}), fill a +${c.delayMs} ms (registro a +${c.checkMs} ms)${guard}${g2}`;
   }
 
   // Resolución de respaldo (reinicios, o si el shadow no resolvió) y resumen cada 5 min
   start() {
-    const a = setInterval(() => this._resolveStale().catch(e => logger.warn(`[PAPER-B] resolución: ${e.message}`)), 60000);
-    const b = setInterval(() => logger.info(this.summary()), 5 * 60000);
+    const a = setInterval(() => this._resolveStale().catch(e => this.log.warn(`[${this.tag}] resolución: ${e.message}`)), 60000);
+    const b = setInterval(() => this.log.info(this.summary()), this.summaryMin * 60000);
     for (const t of [a, b]) { if (t.unref) t.unref(); this._timers.push(t); }
   }
 
@@ -133,12 +150,14 @@ class PaperB {
     for (const side of ['UP', 'DOWN']) {
       const ask = side === 'UP' ? s.yesAsk : s.noAsk;
       if (ask == null || ask < this.cfg.lo || ask > this.cfg.hi) continue;
-      const pa = side === 'UP' ? pAdj : 1 - pAdj;
+      const pm = side === 'UP' ? s.p : 1 - s.p;
+      if (pm < this.cfg.minModelP) continue;
+      const pa = this.cfg.fair === 'model' ? pm : side === 'UP' ? pAdj : 1 - pAdj;
       const edge = pa - ask - this.fee(ask);
       if (!st.best || edge > st.best.edge) st.best = { edge, side, ask, T: Math.round(s.T) };
       if (edge < this.cfg.edge) continue;
       st.tried = true;
-      st.done = this._execute(m, side, ask, pa, edge, s.T, prev3 ? prev3[side] : null).catch(e => logger.warn(`[PAPER-B] ejecución: ${e.message}`));
+      st.done = this._execute(m, side, ask, pa, edge, s.T, prev3 ? prev3[side] : null).catch(e => this.log.warn(`[${this.tag}] ejecución: ${e.message}`));
       return;
     }
   }
@@ -146,9 +165,9 @@ class PaperB {
   // Línea del mercado anterior si no entró: segundos de la ventana con datos y mejor ventaja vista
   _reportLast() {
     const st = this._last;
-    if (!st || st.tried || !st.inWin) return;
+    if (!this.reportNoEntry || !st || st.tried || !st.inWin) return;
     const b = st.best, c = this.cfg;
-    logger.info(`[PAPER-B] sin entrada en ${st.market} | ${st.withData} de ${st.inWin} s de la ventana con libro y modelo Chainlink | ${b ? `mejor ventaja ${(b.edge * 100).toFixed(1)} pts (${b.side}, ask ${px(b.ask)}, ${b.T} s restantes; pide ${Math.round(c.edge * 100)})` : `ningún ask en $${c.lo.toFixed(2)}-$${c.hi.toFixed(2)}`}`);
+    this.log.info(`[${this.tag}] sin entrada en ${st.market} | ${st.withData} de ${st.inWin} s de la ventana con libro y modelo Chainlink | ${b ? `mejor ventaja ${(b.edge * 100).toFixed(1)} pts (${b.side}, ask ${px(b.ask)}, ${b.T} s restantes; pide ${Math.round(c.edge * 100)})` : `ningún ask en $${c.lo.toFixed(2)}-$${c.hi.toFixed(2)}`}`);
   }
 
   async _execute(m, side, ask, pa, edge, T, ask3 = null) {
@@ -168,6 +187,9 @@ class PaperB {
     const t0 = Date.now();
     const r0 = restOn ? restBook().then(b => ({ b, ms: Date.now() - t0 })) : null;
     const lag0 = this.poly?._lastLagMs ?? null;
+    // WS sin datos al decidir (el watchdog reconectó hace poco): el intento no cuenta en las cuentas REST
+    let wsStale = false;
+    try { const sw = this.poly?.msSinceWatchdog?.() ?? null; wsStale = sw != null && sw < c.wsWatchdogMs; } catch (_) { wsStale = false; }
     const ws2 = () => { try { return this.probe ? this.probe.snap(tokenId) : null; } catch (_) { return null; } };
     const w0 = ws2();
     let sg = null;
@@ -199,15 +221,16 @@ class PaperB {
       side, t: Date.now(), secsLeft: Math.round(T), ask, pa: +pa.toFixed(4), edge: +edge.toFixed(4),
       limit, size, ask200: b200.ask, ask400: b400.ask, fill200: fills(b200), filled, paid, edgePaid,
       restAsk0, restMs0: d0?.ms ?? null, phantom, ask3, trend: ask3 != null ? round2(ask - ask3) : null,
-      ws2Stale: !!sg, ws2Ask: sg?.ask ?? null, ws2Age: sg?.age ?? null, mainAge: sg?.mainAge ?? null,
+      ws2Stale: !!sg, ws2Ask: sg?.ask ?? null, ws2Age: sg?.age ?? null, mainAge: sg?.mainAge ?? null, wsStale,
     };
+    if (wsStale) S.wsStale.n++;
     const sgTxt = sg ? `la segunda conexión mostraba ${px(sg.ask)} con un dato de hace ${Math.round(sg.age)} ms y la principal ${px(ask)} de hace ${Math.round(sg.mainAge)} ms` : '';
     if (sg) { S.ws2g.n++; if (filled) S.ws2g.filled++; }
     if (sg && c.ws2Guard) {
       // No se manda la orden; si con el WS llenaba, se guarda para ver cómo habría salido (no cuenta en el P&L)
       if (filled) S.ws2gOpen.push(pos);
       this._save();
-      logger.info(`[PAPER-B] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo anclado ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | NO ENTRA: ${sgTxt} | orden ${size} a $${limit} ${filled ? `habría llenado a $${paid}` : 'no habría llenado'}`);
+      this.log.info(`[${this.tag}] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo ${this.cfg.fair === 'model' ? 'del modelo' : 'anclado'} ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | NO ENTRA: ${sgTxt} | orden ${size} a $${limit} ${filled ? `habría llenado a $${paid}` : 'no habría llenado'}`);
       return pos;
     }
     if (phantom) { S.phantom.n++; if (filled) S.phantom.filled++; }
@@ -215,7 +238,7 @@ class PaperB {
       // No se manda la orden; si con el WS llenaba, se guarda para ver cómo habría salido (no cuenta en el P&L)
       if (filled) S.phantomOpen.push(pos);
       this._save();
-      logger.info(`[PAPER-B] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo anclado ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | NO ENTRA: precio viejo del WS (el REST al decidir ya estaba en ${px(restAsk0)}, respuesta en ${d0.ms} ms; retraso del WS ${lag0 ?? 'n/a'} ms): con el libro real no queda ventaja | ask a +${c.checkMs}ms ${px(b200.ask)} → +${c.delayMs}ms ${px(b400.ask)}; orden ${size} a $${limit} ${filled ? `habría llenado a $${paid}` : 'no habría llenado'}`);
+      this.log.info(`[${this.tag}] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo ${this.cfg.fair === 'model' ? 'del modelo' : 'anclado'} ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | NO ENTRA: precio viejo del WS (el REST al decidir ya estaba en ${px(restAsk0)}, respuesta en ${d0.ms} ms; retraso del WS ${lag0 ?? 'n/a'} ms): con el libro real no queda ventaja | ask a +${c.checkMs}ms ${px(b200.ask)} → +${c.delayMs}ms ${px(b400.ask)}; orden ${size} a $${limit} ${filled ? `habría llenado a $${paid}` : 'no habría llenado'}`);
       return pos;
     }
     S.attempts++;
@@ -223,7 +246,7 @@ class PaperB {
     if (filled) { S.filled++; S.open.push(pos); } else { S.noFill++; if (pos.fill200) S.only200.push(pos); }
     if (S.only200.length > 200) S.only200.shift();
     this._save();
-    logger.info(`[PAPER-B] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo anclado ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | ask hace 3 s ${trendTxt(pos)} | ask a +${c.checkMs}ms ${px(b200.ask)} → +${c.delayMs}ms ${px(b400.ask)} | orden ${size} a $${limit} | ${filled ? `lleno a $${paid} (ventaja al precio pagado ${(edgePaid * 100).toFixed(1)} pts)` : 'no'}${sg ? ` | SEGUNDA CONEXIÓN DISTINTA al decidir: ${sgTxt}; entró igual (se cuenta aparte)` : ''}`);
+    this.log.info(`[${this.tag}] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo ${this.cfg.fair === 'model' ? 'del modelo' : 'anclado'} ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | ask hace 3 s ${trendTxt(pos)} | ask a +${c.checkMs}ms ${px(b200.ask)} → +${c.delayMs}ms ${px(b400.ask)} | orden ${size} a $${limit} | ${filled ? `lleno a $${paid} (ventaja al precio pagado ${(edgePaid * 100).toFixed(1)} pts)` : 'no'}${sg ? ` | SEGUNDA CONEXIÓN DISTINTA al decidir: ${sgTxt}; entró igual (se cuenta aparte)` : ''}`);
     if (restOn) {
       const [b, b2] = await Promise.all([r1, r2]);
       const sz = restSizeUpTo(b, limit);
@@ -234,7 +257,7 @@ class PaperB {
         const v = restVwapUpTo(b, limit, size);
         pos.restPaid = v.vwap != null ? Math.min(limit, Math.max(minPx, +v.vwap.toFixed(4))) : limit;
         // El WS no llenó pero el REST sí: la cuenta "con el libro REST" tiene esta posición
-        if (!filled) S.restOpen.push(pos);
+        if (!filled && !wsStale) S.restOpen.push(pos);
       }
       // Libro REST a +checkMs (lo que encontraría una orden que llega en ~200 ms): misma cuenta, aparte
       const sz2 = restSizeUpTo(b2, limit);
@@ -243,17 +266,17 @@ class PaperB {
       if (pos.restFill200) {
         const v = restVwapUpTo(b2, limit, size);
         pos.restPaid200 = v.vwap != null ? Math.min(limit, Math.max(minPx, +v.vwap.toFixed(4))) : limit;
-        if (!filled) S.rest200Open.push(pos);
+        if (!filled && !wsStale) S.rest200Open.push(pos);
       }
       this._save();
       // Registro del intento para el backtest de 5 min (usa el ask del REST a +checkMs en vez del de 1 s después)
       try {
         fs.appendFileSync(this.attFile, JSON.stringify({ start: m.endTs - 300000, side, sl: pos.secsLeft, ask, ask200: pos.restAsk200,
-          limit, filled, restFill200: pos.restFill200, paid200: pos.restPaid200 ?? null, t: pos.t }) + '\n');
-      } catch (e) { logger.warn(`[PAPER-B] no se pudo registrar el intento: ${e.message}`); }
+          limit, filled, restFill200: pos.restFill200, paid200: pos.restPaid200 ?? null, t: pos.t, ...(wsStale ? { wsStale: true } : {}) }) + '\n');
+      } catch (e) { this.log.warn(`[${this.tag}] no se pudo registrar el intento: ${e.message}`); }
       let two = '';
       try { if (this.probe) two = ` | WS2 (medición): al decidir ${this.probe.vs(w0, ask, pos.restAsk0)}; a +${c.delayMs}ms ${this.probe.vs(w400, b400.ask, pos.restAsk400)}`; } catch (_) {}
-      logger.info(`[PAPER-B] REST: al decidir ask ${px(pos.restAsk0)} (WS ${px(ask)}${pos.restMs0 != null ? `; respuesta en ${pos.restMs0} ms` : ''}) | a +${c.delayMs}ms ${px(pos.restAsk400)} (WS ${px(b400.ask)}), ${sz ?? 'n/a'} acciones hasta $${limit} → con REST ${pos.restFill == null ? 'sin dato' : pos.restFill ? `llenaba a $${pos.restPaid}` : 'no llenaba'} (paper: ${filled ? 'lleno' : 'no'}) | retraso del WS al decidir ${lag0 ?? 'n/a'} ms${phantom ? ' | PRECIO VIEJO del WS al decidir: entró igual (se cuenta aparte)' : ''} | REST a +${c.checkMs}ms: ${px(pos.restAsk200)} (WS ${px(b200.ask)}), ${sz2 ?? 'n/a'} acciones hasta $${limit} → ${pos.restFill200 == null ? 'sin dato' : pos.restFill200 ? `llenaba a $${pos.restPaid200}` : 'no llenaba'}${two}`);
+      this.log.info(`[${this.tag}] REST: al decidir ask ${px(pos.restAsk0)} (WS ${px(ask)}${pos.restMs0 != null ? `; respuesta en ${pos.restMs0} ms` : ''}) | a +${c.delayMs}ms ${px(pos.restAsk400)} (WS ${px(b400.ask)}), ${sz ?? 'n/a'} acciones hasta $${limit} → con REST ${pos.restFill == null ? 'sin dato' : pos.restFill ? `llenaba a $${pos.restPaid}` : 'no llenaba'} (paper: ${filled ? 'lleno' : 'no'}) | retraso del WS al decidir ${lag0 ?? 'n/a'} ms${phantom ? ' | PRECIO VIEJO del WS al decidir: entró igual (se cuenta aparte)' : ''} | REST a +${c.checkMs}ms: ${px(pos.restAsk200)} (WS ${px(b200.ask)}), ${sz2 ?? 'n/a'} acciones hasta $${limit} → ${pos.restFill200 == null ? 'sin dato' : pos.restFill200 ? `llenaba a $${pos.restPaid200}` : 'no llenaba'}${two}`);
     }
     try { this.onAttempt?.(pos, m); } catch (_) { /* el observador nunca frena a B */ }
     return pos;
@@ -288,7 +311,7 @@ class PaperB {
     S.restOpen = S.restOpen.filter(x => x.id !== p.id);
     const pnl = this._restResult(p, winner, true);
     this._save();
-    logger.info(`[PAPER-B] solo con el libro REST: ${p.side === winner ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.restPaid} ×${p.size} → ${usd(pnl)} (el WS no llenó) | P&L con REST ${usd(S.rest.pnl)}`);
+    this.log.info(`[${this.tag}] solo con el libro REST: ${p.side === winner ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.restPaid} ×${p.size} → ${usd(pnl)} (el WS no llenó) | P&L con REST ${usd(S.rest.pnl)}`);
   }
 
   // Resultado al precio del libro REST a +checkMs (cuenta "con el REST a +200 ms"; sin dato del REST: al del WS)
@@ -307,7 +330,7 @@ class PaperB {
     S.rest200Open = S.rest200Open.filter(x => x.id !== p.id);
     const pnl = this._rest200Result(p, winner, true);
     this._save();
-    logger.info(`[PAPER-B] solo con el REST a +${this.cfg.checkMs}ms: ${p.side === winner ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.restPaid200} ×${p.size} → ${usd(pnl)} (el WS no llenó) | P&L con REST a +${this.cfg.checkMs}ms ${usd(S.rest200.pnl)}`);
+    this.log.info(`[${this.tag}] solo con el REST a +${this.cfg.checkMs}ms: ${p.side === winner ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.restPaid200} ×${p.size} → ${usd(pnl)} (el WS no llenó) | P&L con REST a +${this.cfg.checkMs}ms ${usd(S.rest200.pnl)}`);
   }
 
   // Resultado de un disparo marcado (precio viejo del WS o segunda conexión distinta), al precio del paper con el WS (cuenta aparte)
@@ -327,7 +350,7 @@ class PaperB {
     S.ws2gOpen = S.ws2gOpen.filter(x => x.id !== p.id);
     const pnl = this._asideResult(S.ws2g, p, winner);
     this._save();
-    logger.info(`[PAPER-B] sin entrada por la segunda conexión: habría sido ${p.side === winner ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.paid} ×${p.size} → ${usd(pnl)} (no cuenta) | descartadas que llenaban: ${S.ws2g.w}-${S.ws2g.l} ${usd(S.ws2g.pnl)}`);
+    this.log.info(`[${this.tag}] sin entrada por la segunda conexión: habría sido ${p.side === winner ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.paid} ×${p.size} → ${usd(pnl)} (no cuenta) | descartadas que llenaban: ${S.ws2g.w}-${S.ws2g.l} ${usd(S.ws2g.pnl)}`);
   }
 
   // Disparo descartado por precio viejo del WS que con el WS llenaba: cómo habría salido (no cuenta en el P&L)
@@ -337,7 +360,7 @@ class PaperB {
     S.phantomOpen = S.phantomOpen.filter(x => x.id !== p.id);
     const pnl = this._phantomResult(p, winner);
     this._save();
-    logger.info(`[PAPER-B] sin entrada por precio viejo del WS: habría sido ${p.side === winner ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.paid} ×${p.size} → ${usd(pnl)} (no cuenta) | descartadas que llenaban: ${S.phantom.w}-${S.phantom.l} ${usd(S.phantom.pnl)}`);
+    this.log.info(`[${this.tag}] sin entrada por precio viejo del WS: habría sido ${p.side === winner ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.paid} ×${p.size} → ${usd(pnl)} (no cuenta) | descartadas que llenaban: ${S.phantom.w}-${S.phantom.l} ${usd(S.phantom.pnl)}`);
   }
 
   _close(p, winner, source) {
@@ -352,17 +375,20 @@ class PaperB {
     S.fees = +(S.fees + fee).toFixed(4);
     // Llenadas que según el libro REST a +delay no llenaban: se cuentan aparte; el resto entra en el P&L
     // "con el libro REST" al precio del REST (sin dato del REST: al del WS)
-    if (p.restFill === false) { const r = S.restNo; r.n++; if (win) r.w++; r.pnl = +(r.pnl + pnl).toFixed(4); }
+    // Con el WS sin datos al decidir (p.wsStale) no cuenta en ninguna de las dos cuentas REST (bitácora 14/12)
+    if (p.wsStale) { const r = S.wsStale; if (win) r.w++; else r.l++; r.pnl = +(r.pnl + pnl).toFixed(4); }
+    else if (p.restFill === false) { const r = S.restNo; r.n++; if (win) r.w++; r.pnl = +(r.pnl + pnl).toFixed(4); }
     else this._restResult(p, winner, false);
     // Lo mismo con el REST a +checkMs (las posiciones de antes de esta cuenta no tienen el dato: no cuentan)
-    if (p.restFill200 === false) S.rest200.no++;
+    if (p.wsStale) { /* fuera de las cuentas REST */ }
+    else if (p.restFill200 === false) S.rest200.no++;
     else if (p.restFill200 !== undefined) this._rest200Result(p, winner, false);
     if (p.phantom) this._phantomResult(p, winner);
     if (p.ws2Stale) this._asideResult(S.ws2g, p, winner);
     S.recent.push({ ...p, winner, win, pnl: +pnl.toFixed(4), source, closedAt: Date.now() });
     if (S.recent.length > 50) S.recent.shift();
     this._save();
-    logger.info(`[PAPER-B] ${win ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.paid} ×${p.size} → ${usd(pnl)} (comisión $${fee.toFixed(2)}) | P&L B ${usd(S.pnl)} (${S.w}-${S.l})${p.restFill === false ? ' | con el libro REST no llenaba: no cuenta en el P&L con REST' : ''}`);
+    this.log.info(`[${this.tag}] ${win ? 'WIN' : 'LOSS'} ${p.side} ${p.market} @ $${p.paid} ×${p.size} → ${usd(pnl)} (comisión $${fee.toFixed(2)}) | P&L ${this.name} ${usd(S.pnl)} (${S.w}-${S.l})${p.restFill === false ? ' | con el libro REST no llenaba: no cuenta en el P&L con REST' : ''}`);
   }
 
   // Posiciones abiertas cuyo mercado cerró hace > 5 min y el shadow no resolvió (p. ej. hubo un
@@ -388,8 +414,9 @@ class PaperB {
     const R = S.rest, X = S.phantom, R2 = S.rest200, c = this.cfg;
     const G = S.ws2g;
     const ph = ` | precio viejo del WS al decidir (REST > WS + ${Math.round(c.restGuardTol * 100)}¢): ${X.n}, llenaban ${X.filled}${X.w + X.l ? ` (${X.w}-${X.l} ${usd(X.pnl)})` : ''}, ${c.restGuard ? 'sin entrada' : 'entran igual'}` +
+      ` | WS sin datos al decidir: ${S.wsStale.n}${S.wsStale.w + S.wsStale.l ? ` (llenadas ${S.wsStale.w}-${S.wsStale.l} ${usd(S.wsStale.pnl)})` : ''}, fuera de las cuentas REST` +
       ` | segunda conexión distinta al decidir (≥ ${Math.round(c.ws2Tol * 100)}¢ y dato ≥ ${c.ws2Ms} ms más nuevo): ${G.n}, llenaban ${G.filled}${G.w + G.l ? ` (${G.w}-${G.l} ${usd(G.pnl)})` : ''}, ${c.ws2Guard ? 'sin entrada' : 'entran igual'}`;
-    return `[PAPER-B] Balance B: ${usd(S.pnl)} | W:${S.w} L:${S.l}${n ? ` (${(S.w / n * 100).toFixed(1)}%)` : ''} | intentos ${S.attempts}, llenadas ${S.filled}, sin fill ${S.noFill}, abiertas ${S.open.length} | a +${this.cfg.checkMs}ms llenaban ${S.fill200} (solo a ${this.cfg.checkMs} ms: ${S.only200.length}${o2.length ? `, ganaban ${o2w}/${o2.length}` : ''}) | con el libro REST: ${usd(R.pnl)} (${R.w}-${R.n - R.w}); ${S.restNo.n} llenadas que con REST no llenaban, ${R.only} que solo llenaba el REST | límite ${this.cfg.limitMode}${ph} | con el REST a +${c.checkMs}ms: ${usd(R2.pnl)} (${R2.w}-${R2.n - R2.w}); ${R2.no} llenadas que con el REST a +${c.checkMs}ms no llenaban, ${R2.only} que solo llenaba ese REST (desde ${new Date(R2.since).toISOString().slice(0, 16)} UTC) | desde ${new Date(S.startedAt).toISOString().slice(0, 16)} UTC`;
+    return `[${this.tag}] Balance ${this.name}: ${usd(S.pnl)} | W:${S.w} L:${S.l}${n ? ` (${(S.w / n * 100).toFixed(1)}%)` : ''} | intentos ${S.attempts}, llenadas ${S.filled}, sin fill ${S.noFill}, abiertas ${S.open.length} | a +${this.cfg.checkMs}ms llenaban ${S.fill200} (solo a ${this.cfg.checkMs} ms: ${S.only200.length}${o2.length ? `, ganaban ${o2w}/${o2.length}` : ''}) | con el libro REST: ${usd(R.pnl)} (${R.w}-${R.n - R.w}); ${S.restNo.n} llenadas que con REST no llenaban, ${R.only} que solo llenaba el REST | límite ${this.cfg.limitMode}${ph} | con el REST a +${c.checkMs}ms: ${usd(R2.pnl)} (${R2.w}-${R2.n - R2.w}); ${R2.no} llenadas que con el REST a +${c.checkMs}ms no llenaban, ${R2.only} que solo llenaba ese REST (desde ${new Date(R2.since).toISOString().slice(0, 16)} UTC) | desde ${new Date(S.startedAt).toISOString().slice(0, 16)} UTC`;
   }
 
   _load() {
@@ -397,7 +424,8 @@ class PaperB {
       restNo: { n: 0, w: 0, pnl: 0 }, rest: { n: 0, w: 0, pnl: 0, only: 0 }, restOpen: [],
       rest200: { n: 0, w: 0, pnl: 0, only: 0, no: 0, since: Date.now() }, rest200Open: [],
       phantom: { n: 0, filled: 0, w: 0, l: 0, pnl: 0 }, phantomOpen: [],
-      ws2g: { n: 0, filled: 0, w: 0, l: 0, pnl: 0, since: Date.now() }, ws2gOpen: [] };
+      ws2g: { n: 0, filled: 0, w: 0, l: 0, pnl: 0, since: Date.now() }, ws2gOpen: [],
+      wsStale: { n: 0, w: 0, l: 0, pnl: 0, since: Date.now() } };
     try {
       if (fs.existsSync(this.stateFile)) {
         const saved = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
@@ -414,7 +442,7 @@ class PaperB {
         }
         return s;
       }
-    } catch (e) { logger.warn(`[PAPER-B] estado ilegible (${e.message}) — empieza de cero`); }
+    } catch (e) { this.log.warn(`[${this.tag}] estado ilegible (${e.message}) — empieza de cero`); }
     return fresh;
   }
 
@@ -423,7 +451,7 @@ class PaperB {
       const tmp = `${this.stateFile}.tmp`;
       fs.writeFileSync(tmp, JSON.stringify(this.state));
       fs.renameSync(tmp, this.stateFile);
-    } catch (e) { logger.warn(`[PAPER-B] no se pudo guardar el estado: ${e.message}`); }
+    } catch (e) { this.log.warn(`[${this.tag}] no se pudo guardar el estado: ${e.message}`); }
   }
 }
 

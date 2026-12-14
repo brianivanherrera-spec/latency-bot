@@ -29,6 +29,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Logger } = require('./logger');
+const wsStale = require('./ws-stale');
 const logger = new Logger('B-FILTROS');
 
 const GAMMA = 'https://gamma-api.polymarket.com';
@@ -81,7 +82,60 @@ class PaperBFilters {
   start() {
     const a = setInterval(() => this._resolveStale().catch(e => logger.warn(`[B-FILTROS] resolución: ${e.message}`)), 60000);
     const b = setInterval(() => logger.info(this.summary()), 60 * 60000);
-    for (const t of [a, b]) { if (t.unref) t.unref(); this._timers.push(t); }
+    // Resumen del mes con el z exacto (desde paper-b-ops.jsonl): al arrancar y una vez por día a las 00:xx ARG
+    const c = setInterval(() => {
+      const d = new Date(Date.now() - 3 * 3600000);
+      const day = d.toISOString().slice(0, 10);
+      if (d.getUTCHours() === 0 && this._monthDay !== day) { this._monthDay = day; this._logMonth(); }
+    }, 5 * 60000);
+    for (const t of [a, b, c]) { if (t.unref) t.unref(); this._timers.push(t); }
+    setTimeout(() => this._logMonth(), 30000).unref?.();
+  }
+
+  _logMonth() {
+    try { for (const line of this.monthReport()) logger.info(line); }
+    catch (e) { logger.warn(`[B-FILTROS] resumen del mes: ${e.message}`); }
+  }
+
+  /**
+   * Resumen del mes ARG en curso (o `month` = 'AAAA-MM') desde paper-b-ops.jsonl, con el llenado y el precio del
+   * libro REST a +200 ms, sin las operaciones con el WS sin datos (marcadas o dentro de los intervalos de
+   * src/ws-stale.js). Por filtro: lo que saca (n, ganadas-perdidas, P&L) y la z de que eso pierde
+   * (−media / error estándar, con el P&L por operación). Criterio del usuario para adoptar un filtro a fin de
+   * diciembre: ≥ 30 operaciones sacadas, P&L de lo sacado negativo y z ≥ 2.
+   */
+  monthReport(month = null, now = Date.now()) {
+    const ARG = 3 * 3600000;
+    const mon = month || new Date(now - ARG).toISOString().slice(0, 7);
+    let txt = '';
+    try { txt = fs.readFileSync(this.opsFile, 'utf8'); } catch (_) { return [`[B-FILTROS] MES ${mon}: sin ${path.basename(this.opsFile)} todavía`]; }
+    const stale = wsStale.load(wsStale.fileOf(path.dirname(this.opsFile)));
+    const ops = [];
+    let dropped = 0;
+    for (const line of txt.split('\n')) {
+      if (!line) continue;
+      let r; try { r = JSON.parse(line); } catch (_) { continue; }
+      if (!Number.isFinite(r.t) || new Date(r.t - ARG).toISOString().slice(0, 7) !== mon) continue;
+      if (r.pnl200 == null) continue;
+      if (r.wsStale || wsStale.inAny(stale, r.t)) { dropped++; continue; }
+      ops.push(r);
+    }
+    const st = list => {
+      const n = list.length, w = list.filter(x => x.win).length, sum = list.reduce((a, x) => a + x.pnl200, 0);
+      const mean = n ? sum / n : 0;
+      const sd = n > 1 ? Math.sqrt(list.reduce((a, x) => a + (x.pnl200 - mean) ** 2, 0) / (n - 1)) : 0;
+      const zLose = n > 1 && sd > 0 ? -mean / (sd / Math.sqrt(n)) : null;
+      return { n, w, sum, zLose };
+    };
+    const all = st(ops);
+    const lines = [`[B-FILTROS] MES ${mon} (paper-b-ops.jsonl, libro REST +200 ms, sin ${dropped} con el WS sin datos): B ${usd(all.sum)} (${all.w}-${all.n - all.w}, n=${all.n})`];
+    for (const f of FILTERS) {
+      const out = st(ops.filter(r => (r.skips || []).includes(f.id)));
+      const ok = out.n >= 30 && out.sum < 0 && out.zLose != null && out.zLose >= 2;
+      const why = ok ? 'CUMPLE (≥ 30, pierde, z ≥ 2)' : `no cumple: ${[out.n < 30 ? `n ${out.n} < 30` : null, out.sum >= 0 ? 'lo sacado gana' : null, out.zLose == null || out.zLose < 2 ? `z ${out.zLose == null ? 'n/a' : out.zLose.toFixed(2)} < 2` : null].filter(Boolean).join(', ')}`;
+      lines.push(`[B-FILTROS] MES ${mon} ${f.id} ${f.txt}: saca ${usd(out.sum)} (${out.w}-${out.n - out.w}, n=${out.n}), z de que lo sacado pierde ${out.zLose == null ? 'n/a' : out.zLose.toFixed(2)} → ${why} | B con ${f.id} ${usd(all.sum - out.sum)}`);
+    }
+    return lines;
   }
 
   stop() { for (const t of this._timers) clearInterval(t); this._timers = []; }
@@ -141,6 +195,7 @@ class PaperBFilters {
       gammaId: pos.gammaId, market: pos.market, endTs: pos.endTs, t: pos.t, side: pos.side, ask: pos.ask, pa: pos.pa, edge: pos.edge,
       limit: pos.limit, size: pos.size, ask3: pos.ask3 ?? null, filled: pos.filled, paid: pos.paid,
       restAsk200: pos.restAsk200 ?? null, fill200: pos.restFill200 ?? null, paid200: pos.restPaid200 ?? null, ...f, skips,
+      ...(pos.wsStale ? { wsStale: true } : {}),
     };
     this.state.open.push(rec);
     if (this.state.open.length > 100) this.state.open.shift();
@@ -162,8 +217,9 @@ class PaperBFilters {
 
   _close(r, winner) {
     const S = this.state, win = r.side === winner;
-    // Cuenta con el libro REST a +200 ms (como "REST +200ms" de B): sin llenado ahí, no hay operación
-    const pnl = r.fill200 && r.paid200 != null ? (win ? r.size * (1 - r.paid200) : -r.size * r.paid200) - this.fee(r.paid200) * r.size : null;
+    // Cuenta con el libro REST a +200 ms (como "REST +200ms" de B): sin llenado ahí, no hay operación.
+    // Con el WS sin datos al decidir (bitácora 14/12) tampoco: queda en paper-b-ops.jsonl marcada y no suma
+    const pnl = !r.wsStale && r.fill200 && r.paid200 != null ? (win ? r.size * (1 - r.paid200) : -r.size * r.paid200) - this.fee(r.paid200) * r.size : null;
     try { fs.appendFileSync(this.opsFile, JSON.stringify({ ...r, winner, win, pnl200: pnl == null ? null : +pnl.toFixed(4) }) + '\n'); }
     catch (e) { logger.warn(`[B-FILTROS] no se pudo registrar la operación: ${e.message}`); }
     if (pnl == null) return;

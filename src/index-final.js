@@ -974,7 +974,26 @@ async function main() {
         logger.info(bFilters.summary());
       } catch (e) { logger.warn(`[B-FILTROS] no arrancó (B sigue igual): ${e.message}`); }
     }
+    // Observadores O1 (B temprano) y O3 (momentum temprano): cuentas aparte, no tocan a B (src/paper-b-variants.js)
+    if (process.env.PAPER_B_VARIANTS !== 'off') {
+      try {
+        const { createVariants } = require('./paper-b-variants');
+        for (const pv of createVariants({ polyWs })) {
+          shadow.addPaperVariant(pv);
+          pv.start();
+          pv.log.info(`[${pv.tag}] ✅ Observador ${pv.name} activo (no toca a B) — ${pv.describe()}`);
+          pv.log.info(pv.summary());
+        }
+      } catch (e) { logger.warn(`[PAPER-O] observadores no arrancaron (B sigue igual): ${e.message}`); }
+    }
   }
+  // Horas con el WS de Polymarket sin datos (src/ws-stale.js): cada reconexión del watchdog queda en
+  // DATA_DIR/ws-stale.jsonl para que el backtest y el resumen del mes de los filtros las dejen afuera
+  try {
+    const { WsStaleLog } = require('./ws-stale');
+    const wsStaleLog = new WsStaleLog();
+    polyWs.onWatchdog = (now, reason) => wsStaleLog.record(now, reason);
+  } catch (e) { logger.warn(`[WS-STALE] no arrancó: ${e.message}`); }
   // Paper CAL: cuenta de paper de la señal de calibración de BTC 5 min (bitácora 16/11). PAPER_CAL_ENABLED=false la apaga.
   if (shadow && process.env.PAPER_CAL_ENABLED !== 'false') {
     const { PaperCal } = require('./paper-cal');

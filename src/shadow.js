@@ -88,6 +88,8 @@ class Shadow {
   // y el ganador oficial de cada mercado
   setPaperB(pb) { this.paperB = pb || null; }
   setBFilters(bf) { this.bFilters = bf || null; }
+  // Observadores con otra regla (O1, O3: src/paper-b-variants.js): misma interfaz que B, cuentas aparte
+  addPaperVariant(pv) { if (pv) (this.paperVariants = this.paperVariants || []).push(pv); }
   // Paper CAL (src/paper-cal.js): cuenta de paper de la señal de calibración; recibe cada muestra y el ganador oficial
   setPaperCal(pc) { this.paperCal = pc || null; }
 
@@ -271,6 +273,9 @@ class Shadow {
     if (this.paperB) {
       try { this.paperB.onSample(m, { T, yesBid, yesAsk, noAsk, p, src: F?.src ?? null }); } catch (e) { this.stats.errors++; }
     }
+    for (const pv of this.paperVariants || []) {
+      try { pv.onSample(m, { T, yesBid, yesAsk, noAsk, p, src: F?.src ?? null }); } catch (e) { this.stats.errors++; }
+    }
     if (this.paperCal) {
       try { this.paperCal.onSample(m, { T, yesBid, yesAsk, noAsk, p }); } catch (e) { this.stats.errors++; }
     }
@@ -401,6 +406,7 @@ class Shadow {
     source === 'gamma' ? this.stats.resolved_gamma++ : this.stats.resolved_fallback++;
     this.pending.delete(m.gammaId);
     if (this.paperB) { try { this.paperB.onResolved(m.gammaId, winner, source); } catch (e) { this.stats.errors++; } }
+    for (const pv of this.paperVariants || []) { try { pv.onResolved(m.gammaId, winner, source); } catch (e) { this.stats.errors++; } }
     if (this.paperCal) { try { this.paperCal.onResolved(m.gammaId, winner, source); } catch (e) { this.stats.errors++; } }
     if (this.bFilters) { try { this.bFilters.onResolved(m.gammaId, winner, source); } catch (e) { this.stats.errors++; } }
     this._write(m, winner, source);
