@@ -125,6 +125,15 @@ class PolymarketWS {
     // (tamaño 0 borra el nivel). Antes los deltas se ignoraban y el top se armaba con
     // el primer nivel del array.
     this._levels = new Map();
+    // Secuencia del feed (NEX, 14/12/2026, docs.polymarket.com/nex/market-feed-sequencing): cursor (epoch, seq) por
+    // token. Un salto de seq o un epoch nuevo = se perdió una actualización → se descartan los deltas del token y se
+    // pide su libro de nuevo (unsubscribe + subscribe en el mismo socket; si el libro no llega en 3 s, reconexión).
+    // WS_SEQ=off lo apaga (los deltas se aplican como antes).
+    this._seqOn = process.env.WS_SEQ !== 'off';
+    this._cursor = new Map();       // tokenId -> { epoch, seq }
+    this._resyncing = new Map();    // tokenId -> hora del pedido
+    this._seqStats = { gaps: 0, epochs: 0, dups: 0, unseq: 0, resyncs: 0, resyncFail: 0, stale: 0, since: Date.now() };
+    this._seqLogged = 0;
     // Watchdog de datos (antes solo se miraba el PONG): handshake sin 'book' en 5 s o
     // 15 s sin datos de los tokens actuales con el mercado abierto → reconectar
     this._lastDataAt = 0;
@@ -783,6 +792,10 @@ class PolymarketWS {
 
   _startDataWatchdog() {
     if (this._dataWatchdog) return;
+    if (this._seqOn && !this._seqTimer) {
+      this._seqTimer = setInterval(() => logger.info(this.seqSummary(true)), 60 * 60 * 1000);
+      if (this._seqTimer.unref) this._seqTimer.unref();
+    }
     this._dataWatchdog = setInterval(() => {
       if (!this._connected || !this._socketTokensKey || this._intentionalClose) return;
       const now = Date.now();
@@ -1023,6 +1036,7 @@ class PolymarketWS {
         custom_feature_enabled: true,
       }));
       this._socketTokensKey = tokenIds.join('|');
+      this._cursor.clear(); this._resyncing.clear(); // reconexión: libros y cursores nuevos
       this._handshakeAt = Date.now();
       this._lastDataAt = this._handshakeAt;
       this._gotBookSinceHandshake = false;
@@ -1146,6 +1160,18 @@ class PolymarketWS {
   _onBook(msg) {
     const tokenId = msg.asset_id;
     if (!tokenId) return;
+    if (this._seqOn) {
+      const cur = this._cursor.get(tokenId);
+      if (msg.epoch) {
+        const seq = Number(msg.seq);
+        // Mismo epoch y seq más bajo: es un libro viejo, se ignora
+        if (cur && cur.epoch === msg.epoch && Number.isFinite(seq) && seq < cur.seq) { this._seqStats.stale++; return; }
+        this._cursor.set(tokenId, { epoch: String(msg.epoch), seq: Number.isFinite(seq) ? seq : 0 });
+      } else {
+        this._cursor.set(tokenId, { epoch: '', seq: 0 }); // snapshot sin secuencia (caché del subscribe)
+      }
+      this._resyncing.delete(tokenId);
+    }
     // Snapshot: reemplaza el libro de este token
     const lv = { bids: new Map(), asks: new Map() };
     for (const l of msg.bids || []) { const p = parseFloat(l?.price), z = _parseSize(l); if (p > 0 && p <= 1 && z > 0) lv.bids.set(p, z); }
@@ -1166,6 +1192,54 @@ class PolymarketWS {
     this._emitPair();
   }
 
+  // true = aplicar el delta. Reglas de docs.polymarket.com/nex/market-feed-sequencing
+  _seqAccept(tokenId, ch) {
+    if (this._resyncing.has(tokenId)) return false;
+    const cur = this._cursor.get(tokenId);
+    if (!cur) return true; // libro previo a esta versión del cliente: como antes
+    const S = this._seqStats;
+    if (!ch.epoch) {
+      if (cur.epoch === '') return true;
+      S.unseq++; this._seqResync(tokenId, 'delta sin secuencia con el cursor secuenciado'); return false;
+    }
+    const seq = Number(ch.seq);
+    if (!Number.isFinite(seq)) return true;
+    if (cur.epoch === '') { this._cursor.set(tokenId, { epoch: String(ch.epoch), seq }); return true; }
+    if (cur.epoch !== String(ch.epoch)) { S.epochs++; this._seqResync(tokenId, `epoch nuevo (${String(ch.epoch).slice(0, 8)})`); return false; }
+    if (seq <= cur.seq) { S.dups++; return false; }
+    if (seq === cur.seq + 1) { cur.seq = seq; return true; }
+    S.gaps++; this._seqResync(tokenId, `salto de seq ${cur.seq} → ${seq}`); return false;
+  }
+
+  _seqResync(tokenId, why) {
+    const S = this._seqStats, now = Date.now();
+    this._resyncing.set(tokenId, now);
+    this._levels.delete(tokenId); // el libro local ya no es confiable; hasta el book nuevo, top del server
+    S.resyncs++;
+    if (this._seqLogged < 20) { this._seqLogged++; logger.warn(`[SEQ] ${tokenId === this._yesTokenId ? 'Sí' : tokenId === this._noTokenId ? 'No' : 'token'}: ${why} — pido el libro de nuevo`); }
+    try {
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify({ assets_ids: [tokenId], operation: 'unsubscribe' }));
+        this.ws.send(JSON.stringify({ assets_ids: [tokenId], operation: 'subscribe', custom_feature_enabled: true }));
+      }
+    } catch (_) { /* el timeout de abajo reconecta */ }
+    const t = setTimeout(() => {
+      if (this._resyncing.get(tokenId) !== now) return; // ya llegó el libro (o hubo otro pedido)
+      S.resyncFail++;
+      if (this._seqLogged < 20) { this._seqLogged++; logger.warn(`[SEQ] el libro no llegó en 3 s — reconectando`); }
+      this._forceReconnect();
+    }, 3000);
+    if (t.unref) t.unref();
+  }
+
+  // Resumen de la secuencia (para el log y el informe por hora); reset=true arranca otro período
+  seqSummary(reset = false) {
+    const S = this._seqStats;
+    const txt = `[SEQ] desde ${new Date(S.since).toISOString().slice(11, 16)} UTC: saltos ${S.gaps}, epoch nuevo ${S.epochs}, duplicados ${S.dups}, sin secuencia ${S.unseq}, libros viejos ${S.stale}, pedidos de libro ${S.resyncs} (sin respuesta ${S.resyncFail})`;
+    if (reset) { this._seqStats = { gaps: 0, epochs: 0, dups: 0, unseq: 0, resyncs: 0, resyncFail: 0, stale: 0, since: Date.now() }; this._seqLogged = 0; }
+    return txt;
+  }
+
   _onPriceChange(msg) {
     const changes = msg.price_changes;
     if (!Array.isArray(changes)) return;
@@ -1174,9 +1248,12 @@ class PolymarketWS {
       const tokenId = ch.asset_id;
       if (!tokenId) continue;
       this._markData(tokenId);
-      const lv = this._levels.get(tokenId);
+      let lv = this._levels.get(tokenId);
       const p = parseFloat(ch.price), z = parseFloat(ch.size);
       const side = String(ch.side || '').toUpperCase();
+      // Secuencia: si el delta no se puede aplicar (salto, epoch nuevo, en resync) no toca los niveles; el top del
+      // server (best_bid/best_ask del mismo delta) se usa igual, como cuando no hay libro
+      if (lv && this._seqOn && !this._seqAccept(tokenId, ch)) lv = null;
       if (lv && p > 0 && p <= 1 && !isNaN(z) && (side === 'BUY' || side === 'SELL')) {
         const map = side === 'BUY' ? lv.bids : lv.asks;
         if (z > 0) map.set(p, z); else map.delete(p); // tamaño 0 borra el nivel
@@ -1291,6 +1368,7 @@ class PolymarketWS {
   close() {
     this._intentionalClose = true;
     if (this._dataWatchdog) { clearInterval(this._dataWatchdog); this._dataWatchdog = null; }
+    if (this._seqTimer) { clearInterval(this._seqTimer); this._seqTimer = null; }
     if (this._reconnectTimer) {
       clearTimeout(this._reconnectTimer);
       this._reconnectTimer = null;

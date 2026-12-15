@@ -49,3 +49,12 @@ con el libro REST (REST y REST +200 ms) ni en B con filtros. Con `PAPER_B_VARIAN
    Chainlink del mercado siguiente = priceToBeat siguiente, el que define el ganador) y `chainlink_winner`; `btc_close`
    sigue siendo Binance y ahora lo dice `btc_close_source`.
 Aplica igual a O1 y O3 (misma clase).
+
+**15/12/2026 (tarde) — secuencia del feed (pedido del usuario; no toca la regla):** desde el cambio NEX del 14/12 los
+mensajes `book` y `price_changes[]` del canal /ws/market traen `epoch` y `seq`
+(docs.polymarket.com/nex/market-feed-sequencing). `src/polymarket-ws.js` lleva un cursor por token: un salto de `seq`,
+un `epoch` nuevo o un delta sin secuencia con el cursor secuenciado = se perdió una actualización → descarta el libro
+local de ese token (mientras tanto usa el top que manda el server), pide el libro de nuevo con `unsubscribe` +
+`subscribe` en el mismo socket y, si no llega en 3 s, reconecta. Libro con el mismo epoch y seq menor = viejo, se
+ignora. Resumen por hora en `[SEQ] desde ...`. `WS_SEQ=off` lo apaga. No se pudo probar contra el sandbox de NEX
+(pide alta de IP); se verifica en producción con las líneas `[SEQ]`.
