@@ -13,7 +13,7 @@ const { PaperB, trendTxt } = require('../src/paper-b');
 const FEE = 0.072;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paper-b-'));
 const stateFile = path.join(dir, 'paper-b.json');
-const env = { PAPER_B_DELAY_MS: '20', PAPER_CHECK_MS: '10', ORDER_LIMIT_BUFFER: '0.02', TAKER_FEE_RATE: String(FEE) };
+const env = { PAPER_B_DELAY_MS: '20', PAPER_CHECK_MS: '10', ORDER_LIMIT_BUFFER: '0.02', TAKER_FEE_RATE: String(FEE), PAPER_B_REST_GUARD: 'off', PAPER_B_REST_FALLBACK: 'off' };
 
 // Libro falso: ask por token, con tamaño de sobra
 const book = { Y: 0.45, N: 0.56 };
@@ -240,7 +240,7 @@ const sample = (T, p, yesAsk = 0.45, yesBid = 0.44, noAsk = 0.56) => ({ T, yesBi
   assert.deepStrictEqual([pg.state.open[0].restAsk200, pg.state.open[0].restPaid200], [0.47, 0.47]);
   pg.onResolved('g10', 'UP', 'gamma');
   assert.ok(Math.abs(pg.state.rest200.pnl - (9 * (1 - 0.47) - FEE * 0.47 * 0.53 * 9)) < 1e-3, 'paga lo que tenía el REST a +200 ms');
-  // 14) Por defecto (sin PAPER_B_REST_GUARD) entra igual y se cuenta aparte
+  // 14) Con PAPER_B_REST_GUARD=off (antes del 15/12, el valor por defecto) entra igual y se cuenta aparte
   const po = new PaperB({ polyWs, stateFile: path.join(dir, 'off.json'), env: { ...env, PAPER_B_LIMIT: 'fair' }, fetchFn: fakeFetch });
   book.Y = 0.45; rest.Y = 0.60;
   const m11 = mkt('g11');

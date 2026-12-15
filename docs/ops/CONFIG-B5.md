@@ -36,3 +36,16 @@ Para volver a esta configuración: desplegar `d097e16` (o cualquier commit poste
 el registro de horas con el WS de Polymarket sin datos y el resumen del mes de los filtros. La decisión, el llenado y el
 P&L de B son los mismos; lo único nuevo en B es que un intento con el WS sin datos queda marcado y no suma en las cuentas
 con el libro REST (REST y REST +200 ms) ni en B con filtros. Con `PAPER_B_VARIANTS=off` no corren O1/O3.
+
+**15/12/2026 — ejecución (pedido del usuario; la regla de entrada de B NO cambia: ventaja, asks, ventana, tamaño, límite):**
+1. *Guarda REST activa por defecto* (`PAPER_B_REST_GUARD`, antes solo medía): si el libro REST al decidir tiene el ask más
+   de 2¢ arriba del WS, B no entra (precio viejo del WS); se anota aparte cómo habría salido. `PAPER_B_REST_GUARD=off`
+   vuelve a solo medir.
+2. *Respaldo REST con el WS sin datos* (`SHADOW_REST_FALLBACK`, `PAPER_B_REST_FALLBACK`, ambos activos por defecto): si el
+   watchdog del WS de Polymarket reconectó hace menos de 60 s, las muestras salen de `GET /book` del CLOB (1 por segundo,
+   solo los dos tokens del mercado en curso) y el fill de B sale del libro REST a +400 ms en vez del WS congelado. Esos
+   intentos quedan con `restMode` y cuentan normal (ya no van a "WS sin datos"). `=off` vuelve a como estaba el 14/12.
+3. *Registro*: el resumen de cada mercado (`[SHADOW-JSON]`, shadow-markets) suma `chainlink_close` (strike TWAP 60 s de
+   Chainlink del mercado siguiente = priceToBeat siguiente, el que define el ganador) y `chainlink_winner`; `btc_close`
+   sigue siendo Binance y ahora lo dice `btc_close_source`.
+Aplica igual a O1 y O3 (misma clase).

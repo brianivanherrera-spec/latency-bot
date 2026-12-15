@@ -79,8 +79,12 @@ class PaperB {
       // Límite de la orden: 'buffer' = ask + ORDER_LIMIT_BUFFER; 'fair' = paga hasta donde todavía queda
       // PAPER_B_LIMIT_MARGIN de ventaja contra el precio justo anclado (neta de comisión). Tope en los dos: max + 2¢
       limitMode: env.PAPER_B_LIMIT === 'fair' ? 'fair' : 'buffer', margin: num(env.PAPER_B_LIMIT_MARGIN, 0.02),
-      // Precio viejo del WS (REST al decidir con el ask más de restGuardTol arriba del WS): on = no entra; por defecto solo se mide
-      restGuard: env.PAPER_B_REST_GUARD === 'on', restGuardTol: num(env.PAPER_B_REST_GUARD_TOL, 0.02),
+      // Precio viejo del WS (REST al decidir con el ask más de restGuardTol arriba del WS): no entra. Activa por
+      // defecto desde el 15/12 (pedido del usuario); PAPER_B_REST_GUARD=off vuelve a solo medir
+      restGuard: env.PAPER_B_REST_GUARD !== 'off', restGuardTol: num(env.PAPER_B_REST_GUARD_TOL, 0.02),
+      // Con el WS sin datos (wsStale), el fill sale del libro REST a +delayMs (y el registro de +checkMs del REST a
+      // +checkMs) en vez del WS congelado, y el intento cuenta normal (15/12). PAPER_B_REST_FALLBACK=off: como antes
+      restFallback: env.PAPER_B_REST_FALLBACK !== 'off',
       // Segunda conexión al decidir (bitácora 16/10 ~04:30 ARG): otro ask (≥ STALE_GUARD_TOL) con un dato al menos
       // STALE_GUARD_MS más nuevo que el de la principal = principal congelada. on = no entra; por defecto solo se mide
       ws2Guard: env.STALE_GUARD === 'on', ws2Tol: num(env.STALE_GUARD_TOL, 0.02), ws2Ms: num(env.STALE_GUARD_MS, 1000),
@@ -201,11 +205,22 @@ class PaperB {
     const b400 = book();
     const w400 = ws2();
     const r1 = restOn ? restBook() : null;
-    const filled = size > 0 && fills(b400);
+    // WS sin datos con respaldo REST: el libro del WS está congelado, así que el fill y el ask de +checkMs/+delayMs
+    // salen del REST (el mismo criterio que la cuenta "con REST"); el intento cuenta normal, ya no queda afuera
+    const restMode = wsStale && restOn && c.restFallback;
+    let rb = null;
+    if (restMode) {
+      const [x1, x2] = await Promise.all([r1, r2]);
+      rb = x1;
+      b200.ask = x2?.ask ?? null; b200.size = x2 ? restSizeUpTo(x2, limit) : null;
+      b400.ask = x1?.ask ?? null; b400.size = x1 ? restSizeUpTo(x1, limit) : null;
+      wsStale = false;
+    }
+    const filled = size > 0 && fills(b400) && (!restMode || (b400.size != null && b400.size >= size));
     let paid = null;
     if (filled) {
-      const v = this.poly?.getAskVwapUpTo?.(tokenId, limit, size);
-      paid = v?.vwap != null && v.filled >= size ? Math.min(limit, Math.max(minPx, +v.vwap.toFixed(4))) : limit;
+      const v = restMode ? restVwapUpTo(rb, limit, size) : this.poly?.getAskVwapUpTo?.(tokenId, limit, size);
+      paid = v?.vwap != null && (restMode || v.filled >= size) ? Math.min(limit, Math.max(minPx, +v.vwap.toFixed(4))) : limit;
     }
     // Ventaja contra el precio pagado (la del intento es contra el ask al decidir: el 15/10 22:13 ARG decidió con
     // 19,6 pts a $0.42 y pagó $0.49, ~12 pts)
@@ -222,7 +237,9 @@ class PaperB {
       limit, size, ask200: b200.ask, ask400: b400.ask, fill200: fills(b200), filled, paid, edgePaid,
       restAsk0, restMs0: d0?.ms ?? null, phantom, ask3, trend: ask3 != null ? round2(ask - ask3) : null,
       ws2Stale: !!sg, ws2Ask: sg?.ask ?? null, ws2Age: sg?.age ?? null, mainAge: sg?.mainAge ?? null, wsStale,
+      ...(restMode ? { restMode: true } : {}),
     };
+    if (restMode) S.restMode = (S.restMode || 0) + 1;
     if (wsStale) S.wsStale.n++;
     const sgTxt = sg ? `la segunda conexión mostraba ${px(sg.ask)} con un dato de hace ${Math.round(sg.age)} ms y la principal ${px(ask)} de hace ${Math.round(sg.mainAge)} ms` : '';
     if (sg) { S.ws2g.n++; if (filled) S.ws2g.filled++; }
@@ -246,7 +263,7 @@ class PaperB {
     if (filled) { S.filled++; S.open.push(pos); } else { S.noFill++; if (pos.fill200) S.only200.push(pos); }
     if (S.only200.length > 200) S.only200.shift();
     this._save();
-    this.log.info(`[${this.tag}] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo ${this.cfg.fair === 'model' ? 'del modelo' : 'anclado'} ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | ask hace 3 s ${trendTxt(pos)} | ask a +${c.checkMs}ms ${px(b200.ask)} → +${c.delayMs}ms ${px(b400.ask)} | orden ${size} a $${limit} | ${filled ? `lleno a $${paid} (ventaja al precio pagado ${(edgePaid * 100).toFixed(1)} pts)` : 'no'}${sg ? ` | SEGUNDA CONEXIÓN DISTINTA al decidir: ${sgTxt}; entró igual (se cuenta aparte)` : ''}`);
+    this.log.info(`[${this.tag}] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo ${this.cfg.fair === 'model' ? 'del modelo' : 'anclado'} ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | ask hace 3 s ${trendTxt(pos)} | ask a +${c.checkMs}ms ${px(b200.ask)} → +${c.delayMs}ms ${px(b400.ask)} | orden ${size} a $${limit} | ${filled ? `lleno a $${paid} (ventaja al precio pagado ${(edgePaid * 100).toFixed(1)} pts)` : 'no'}${restMode ? ' | WS SIN DATOS: libro y fill del REST' : ''}${sg ? ` | SEGUNDA CONEXIÓN DISTINTA al decidir: ${sgTxt}; entró igual (se cuenta aparte)` : ''}`);
     if (restOn) {
       const [b, b2] = await Promise.all([r1, r2]);
       const sz = restSizeUpTo(b, limit);
@@ -414,7 +431,7 @@ class PaperB {
     const R = S.rest, X = S.phantom, R2 = S.rest200, c = this.cfg;
     const G = S.ws2g;
     const ph = ` | precio viejo del WS al decidir (REST > WS + ${Math.round(c.restGuardTol * 100)}¢): ${X.n}, llenaban ${X.filled}${X.w + X.l ? ` (${X.w}-${X.l} ${usd(X.pnl)})` : ''}, ${c.restGuard ? 'sin entrada' : 'entran igual'}` +
-      ` | WS sin datos al decidir: ${S.wsStale.n}${S.wsStale.w + S.wsStale.l ? ` (llenadas ${S.wsStale.w}-${S.wsStale.l} ${usd(S.wsStale.pnl)})` : ''}, fuera de las cuentas REST` +
+      ` | WS sin datos al decidir: ${S.wsStale.n}${S.wsStale.w + S.wsStale.l ? ` (llenadas ${S.wsStale.w}-${S.wsStale.l} ${usd(S.wsStale.pnl)})` : ''}, fuera de las cuentas REST${S.restMode ? `; con respaldo REST (fill con el libro REST, cuentan normal): ${S.restMode}` : ''}` +
       ` | segunda conexión distinta al decidir (≥ ${Math.round(c.ws2Tol * 100)}¢ y dato ≥ ${c.ws2Ms} ms más nuevo): ${G.n}, llenaban ${G.filled}${G.w + G.l ? ` (${G.w}-${G.l} ${usd(G.pnl)})` : ''}, ${c.ws2Guard ? 'sin entrada' : 'entran igual'}`;
     return `[${this.tag}] Balance ${this.name}: ${usd(S.pnl)} | W:${S.w} L:${S.l}${n ? ` (${(S.w / n * 100).toFixed(1)}%)` : ''} | intentos ${S.attempts}, llenadas ${S.filled}, sin fill ${S.noFill}, abiertas ${S.open.length} | a +${this.cfg.checkMs}ms llenaban ${S.fill200} (solo a ${this.cfg.checkMs} ms: ${S.only200.length}${o2.length ? `, ganaban ${o2w}/${o2.length}` : ''}) | con el libro REST: ${usd(R.pnl)} (${R.w}-${R.n - R.w}); ${S.restNo.n} llenadas que con REST no llenaban, ${R.only} que solo llenaba el REST | límite ${this.cfg.limitMode}${ph} | con el REST a +${c.checkMs}ms: ${usd(R2.pnl)} (${R2.w}-${R2.n - R2.w}); ${R2.no} llenadas que con el REST a +${c.checkMs}ms no llenaban, ${R2.only} que solo llenaba ese REST (desde ${new Date(R2.since).toISOString().slice(0, 16)} UTC) | desde ${new Date(S.startedAt).toISOString().slice(0, 16)} UTC`;
   }

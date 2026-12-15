@@ -20,6 +20,7 @@ const path = require('path');
 const { Logger } = require('./logger');
 const { probUp } = require('./fair-value');
 const loopMonitor = require('./loop-monitor');
+const { fetchRestBook } = require('./book-check');
 
 const logger = new Logger('SHADOW');
 const DATA_DIR = process.env.DATA_DIR || '/data';
@@ -77,8 +78,36 @@ class Shadow {
     this.timer = null;
     this.fairFn = null; // modelo principal inyectado desde index (FAIR con TWAP de Chainlink)
     this.signalFn = null; // () => { z, movePct } | null (SignalEngine.snapshot)
-    this.stats = { markets: 0, written: 0, resolved_gamma: 0, resolved_fallback: 0, errors: 0 };
+    this.stats = { markets: 0, written: 0, resolved_gamma: 0, resolved_fallback: 0, errors: 0, restSamples: 0, restErrors: 0 };
+    // Respaldo REST (bitácora 15/12): con el WS de Polymarket sin datos (el watchdog reconectó hace menos de
+    // restAfterWatchdogMs) el libro de las muestras sale de GET /book del CLOB, una vez por segundo y solo para los
+    // dos tokens del mercado en curso. SHADOW_REST_FALLBACK=off lo apaga.
+    this.restFallback = process.env.SHADOW_REST_FALLBACK !== 'off';
+    this.restAfterWatchdogMs = parseInt(process.env.PAPER_B_WS_WATCHDOG_MS || '60000');
+    this.restMaxAgeMs = 2500;
+    this.fetchFn = globalThis.fetch;
+    this.restTop = new Map();      // tokenId → { bid, ask, at }
+    this.restInflight = new Set();
     try { if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (_) {}
+  }
+
+  // WS sin datos: el watchdog del WS de Polymarket reconectó hace poco
+  wsDegraded(now = Date.now()) {
+    try { const sw = this.poly?.msSinceWatchdog?.(now); return sw != null && sw < this.restAfterWatchdogMs; } catch (_) { return false; }
+  }
+
+  _pollRest(tokenId) {
+    if (!tokenId || this.restInflight.has(tokenId) || typeof this.fetchFn !== 'function') return;
+    this.restInflight.add(tokenId);
+    fetchRestBook(this.fetchFn, tokenId, 1500)
+      .then(b => { this.restTop.set(tokenId, { bid: b.bid, ask: b.ask, at: Date.now() }); })
+      .catch(() => { this.stats.restErrors++; })
+      .finally(() => this.restInflight.delete(tokenId));
+  }
+
+  _restTop(tokenId, now) {
+    const r = this.restTop.get(tokenId);
+    return r && now - r.at <= this.restMaxAgeMs ? { bid: r.bid ?? null, ask: r.ask ?? null } : null;
   }
 
   // fn(gammaId, nowMs) → { p, strike, src, sigma } | null. Si no hay, se usa el modelo propio (Binance).
@@ -256,10 +285,16 @@ class Shadow {
     const p = F?.p ?? null, sigma = F?.sigma ?? null;
     const K = m.strike;
 
-    // Book: solo si el WS está conectado y en los tokens de ESTE mercado
+    // Book: solo si el WS está conectado y en los tokens de ESTE mercado. Con el WS sin datos, el libro REST
+    // (si llegó en los últimos 2,5 s); si todavía no llegó, el WS como antes
     const same = this.poly?._yesTokenId === m.yesTokenId;
-    const Y = same ? this._top(m.yesTokenId, now) : null;
-    const N = same ? this._top(m.noTokenId, now) : null;
+    let Y = null, N = null;
+    if (this.restFallback && this.wsDegraded(now)) {
+      this._pollRest(m.yesTokenId); this._pollRest(m.noTokenId);
+      const ry = this._restTop(m.yesTokenId, now), rn = this._restTop(m.noTokenId, now);
+      if (ry && rn) { Y = ry; N = rn; m.restSamples = (m.restSamples || 0) + 1; this.stats.restSamples++; }
+    }
+    if (!Y || !N) { Y = same ? this._top(m.yesTokenId, now) : null; N = same ? this._top(m.noTokenId, now) : null; }
     const yesAsk = Y?.ask ?? null, yesBid = Y?.bid ?? null;
     const noAsk = N?.ask ?? null, noBid = N?.bid ?? null;
     const dep = same ? (this.poly.getDepthImbalance?.() ?? null) : null;
@@ -413,6 +448,10 @@ class Shadow {
   }
 
   _write(m, winner, source) {
+    // Cierre oficial = strike TWAP 60 s de Chainlink del mercado siguiente (abre justo cuando este cierra; es el
+    // priceToBeat siguiente y reproduce el ganador de Gamma 2007/2007, bitácora 15/12). btc_close sigue siendo Binance.
+    const nx = this.cur;
+    if (m.clClose == null && nx && nx !== m && nx.startTs === m.endTs && String(nx.strikeSource).startsWith('chainlink') && nx.strike) m.clClose = nx.strike;
     const W = (side) => winner ? side === winner : null;
     const firsts = (map) => THRESHOLDS.map(thr => {
       const f = map[thr];
@@ -427,7 +466,10 @@ class Shadow {
       activation_delay_s: rnd((m.activatedAt - m.startTs) / 1000, 1),
       strike: m.strike, strike_source: m.strikeSource, bot_strike: m.botStrike,
       rtds_twap30_at_start: m.rtdsAtStart,
-      btc_close: m.btcClose, btc_winner: m.btcWinner,
+      btc_close: m.btcClose, btc_close_source: 'binance', btc_winner: m.btcWinner,
+      chainlink_close: m.clClose ?? null,
+      chainlink_winner: m.clClose != null && m.strike != null && String(m.strikeSource).startsWith('chainlink') ? (m.clClose >= m.strike ? 'UP' : 'DOWN') : null,
+      book_rest_samples: m.restSamples || 0,
       winner, winner_source: source,
       sigma_avg_e6: m.sigmaN ? rnd(m.sigmaSum / m.sigmaN * 1e6, 3) : null,
       sigma_short_avg_e6: m.sigmaShortN ? rnd(m.sigmaShortSum / m.sigmaShortN * 1e6, 3) : null,

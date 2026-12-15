@@ -11,7 +11,7 @@ const path = require('path');
 const { PaperB } = require('../src/paper-b');
 const { PaperBFilters, probit } = require('../src/paper-b-filters');
 
-const env = { PAPER_B_DELAY_MS: '20', PAPER_CHECK_MS: '10', ORDER_LIMIT_BUFFER: '0.02', TAKER_FEE_RATE: '0.072' };
+const env = { PAPER_B_DELAY_MS: '20', PAPER_CHECK_MS: '10', ORDER_LIMIT_BUFFER: '0.02', TAKER_FEE_RATE: '0.072', PAPER_B_REST_GUARD: 'off', PAPER_B_REST_FALLBACK: 'off' };
 const book = { Y: 0.45, N: 0.56 };
 const polyWs = {
   getBestAskForToken: t => book[t] ?? null,

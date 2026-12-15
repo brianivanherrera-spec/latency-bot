@@ -16,7 +16,7 @@ const { PaperBFilters } = require('../src/paper-b-filters');
 const { dropWsStale } = require('../scripts/backtest');
 
 const FEE = 0.072;
-const env = { PAPER_B_DELAY_MS: '20', PAPER_CHECK_MS: '10', ORDER_LIMIT_BUFFER: '0.02', TAKER_FEE_RATE: String(FEE) };
+const env = { PAPER_B_DELAY_MS: '20', PAPER_CHECK_MS: '10', ORDER_LIMIT_BUFFER: '0.02', TAKER_FEE_RATE: String(FEE), PAPER_B_REST_GUARD: 'off', PAPER_B_REST_FALLBACK: 'off' };
 const book = { Y: 0.45, N: 0.56 };
 let sinceWatchdog = null;
 const polyWs = {
