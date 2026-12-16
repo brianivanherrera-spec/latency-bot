@@ -924,7 +924,16 @@ if (require.main === module) (async () => {
     // mercados desde HIPOTESIS6_DESDE y la misma vara (z ≥ 2, ≥ 30 llenadas)
     const h6From = Date.parse(process.env.HIPOTESIS6_DESDE || '2026-10-21T13:00:00Z'), h6Mk = markets.filter(m => m.start >= h6From);
     const c25 = { ...bCfg, e: 0.25 };
-    report.paperBHyp6 = { from: new Date(h6From).toISOString(), markets: h6Mk.length, hold: fl(h6Mk, c25), base: fl(h6Mk, bCfg), all: fl(markets, c25) }; }
+    report.paperBHyp6 = { from: new Date(h6From).toISOString(), markets: h6Mk.length, hold: fl(h6Mk, c25), base: fl(h6Mk, bCfg), all: fl(markets, c25) };
+    // Umbral de ventaja (pedido del usuario del 16/12): B con 5, 6 y 7 pts contra los 8 actuales, con el fill del límite
+    // justo, en los mercados desde que se fijó B (fuera de muestra) y en el 40 % más nuevo. "extra" = solo las llenadas con
+    // ventaja menor a 8 pts, las que se sumarían al bajar el umbral (entradas nuevas o más tempranas).
+    const sumPnl = a => +a.reduce((t, x) => t + x.pnl, 0).toFixed(2);
+    report.paperBUmbral = { from: new Date(bFrom).toISOString(), markets: bMk.length, testMarkets: test.length,
+      rows: [0.05, 0.06, 0.07, 0.08].map(e => ({ e, hold: fl(bMk, { ...bCfg, e }), test: fl(test, { ...bCfg, e }) })),
+      extra: [0.05, 0.06, 0.07].map(e => { const r = fireRecords(bMk, { ...bCfg, e }, bMargin).filter(x => x.filled && x.edge < bCfg.e - 1e-9);
+        const rt = fireRecords(test, { ...bCfg, e }, bMargin).filter(x => x.filled && x.edge < bCfg.e - 1e-9);
+        return { e, hold: { ...groupStat(r), pnl: sumPnl(r) }, test: { ...groupStat(rt), pnl: sumPnl(rt) } }; }) }; }
   fs.writeFileSync(OUT, JSON.stringify(report));
   const b = report.baseline.all, best = top[0];
   const fam = (f) => { const t = f.top[0]; return t ? `mejor train ${JSON.stringify(t.cfg)} n=${t.train.n} EV/acc=${t.train.evPerShare} → test n=${t.test.n} EV/acc=${t.test.evPerShare} z=${t.test.z}` : 'sin reglas con n ≥ 30'; };
@@ -977,6 +986,8 @@ if (require.main === module) (async () => {
     console.log(`[BACKTEST-B-HIPOTESIS] (iv) ventaja ≥ 15 pts, fuera de muestra desde ${H4.from.slice(0, 16).replace('T', ' ')} UTC (${H4.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 llenadas acá): ${hx(H4.hold)} | B como está en esos mercados: ${hx(H4.base)} || todos los datos (con los que se eligió, solo referencia): ${hx(H4.all)}`);
     const H6 = report.paperBHyp6;
     console.log(`[BACKTEST-B-HIPOTESIS] (vi) ventaja ≥ 25 pts, fuera de muestra desde ${H6.from.slice(0, 16).replace('T', ' ')} UTC (${H6.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 llenadas acá): ${hx(H6.hold)} | B como está en esos mercados: ${hx(H6.base)} || todos los datos (con los que se eligió, solo referencia): ${hx(H6.all)}`);
+    { const U = report.paperBUmbral, pt = e => Math.round(e * 100), ux = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl}`;
+      console.log(`[BACKTEST-B-UMBRAL] ventaja mínima de B, fuera de muestra desde ${U.from.slice(0, 16).replace('T', ' ')} UTC (${U.markets} mercados; límite justo margen ${Math.round(bMargin * 100)}): ${U.rows.map(r => `${pt(r.e)} pts: ${hx(r.hold)}`).join(' | ')} || solo las llenadas con ventaja < ${pt(bCfg.e)} pts que se suman: ${U.extra.map(x => `${pt(x.e)} pts: ${ux(x.hold)}`).join(' | ')} || test (40 % más nuevo, ${U.testMarkets} mercados): ${U.rows.map(r => `${pt(r.e)} pts ${hx(r.test)}`).join(' | ')} || extra en test: ${U.extra.map(x => `${pt(x.e)} pts ${ux(x.test)}`).join(' | ')}`); }
     console.log(`[BACKTEST-B-MAKER] regla de la cuenta B como maker (compra límite sin comisión; se cancela si el precio justo anclado baja de la orden; llena si el ask baja hasta la orden antes de los últimos 10 s): ${P.maker.map(m => `${m.mode === 'near' ? '1¢ debajo del ask (o en el bid)' : '3¢ debajo del ask'}: todos ${mx(m.all)} | test ${mx(m.test)} | fuera de muestra ${mx(m.holdout)}`).join(' || ')}`); }
   { const t = report.trend2h, sd3 = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare}`;
     const ln = (lab, x) => `[BACKTEST-TEND2H] ${lab}: a favor ${sd3(x.fav)} | neutra ${sd3(x.neu)} | en contra ${sd3(x.against)} | a favor − en contra ${x.diff == null ? 'n/a' : `${(x.diff * 100).toFixed(1)}¢/acc z=${x.zDiff}`}${x.noData ? ` | sin dato de 2 h: ${x.noData}` : ''}`;
