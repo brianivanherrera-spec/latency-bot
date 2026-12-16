@@ -1760,6 +1760,8 @@ async function main() {
 
   // Modo sombra: usar este FAIR (TWAP de Chainlink, σ × FAIR_VOL_MULT) como modelo principal.
   // El modelo propio de shadow.js (spot de Binance) queda solo como respaldo.
+  // Precio Chainlink de cada momento para el registro del mercado (gráficos; no cambia ninguna regla)
+  shadow?.setClFn(() => clSpot.getLatest(5000));
   shadow?.setFairFn((gammaId, nowMs) => {
     if (!cachedMarket || cachedMarket.gammaId !== gammaId) return null;
     const bn = btcPriceHistory.length ? btcPriceHistory[btcPriceHistory.length - 1].price : null;

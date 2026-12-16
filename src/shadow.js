@@ -77,6 +77,7 @@ class Shadow {
     this.pending = new Map();
     this.timer = null;
     this.fairFn = null; // modelo principal inyectado desde index (FAIR con TWAP de Chainlink)
+    this.clFn = null; // () => último precio Chainlink (≤ 5 s) | null: se guarda junto al de Binance para graficar
     this.signalFn = null; // () => { z, movePct } | null (SignalEngine.snapshot)
     this.stats = { markets: 0, written: 0, resolved_gamma: 0, resolved_fallback: 0, errors: 0, restSamples: 0, restErrors: 0 };
     // Respaldo REST (bitácora 15/12): con el WS de Polymarket sin datos (el watchdog reconectó hace menos de
@@ -113,6 +114,7 @@ class Shadow {
   // fn(gammaId, nowMs) → { p, strike, src, sigma } | null. Si no hay, se usa el modelo propio (Binance).
   setFairFn(fn) { this.fairFn = typeof fn === 'function' ? fn : null; }
   setSignalFn(fn) { this.signalFn = typeof fn === 'function' ? fn : null; }
+  setClFn(fn) { this.clFn = typeof fn === 'function' ? fn : null; }
   // Paper B (src/paper-b.js): segunda cuenta de paper con la regla anclada; recibe cada muestra
   // y el ganador oficial de cada mercado
   setPaperB(pb) { this.paperB = pb || null; }
@@ -141,7 +143,7 @@ class Shadow {
       botStrike: botStrike || null, activatedAt: Date.now(),
       strike: null, strikeSource: null,
       rtdsAtStart: this.rtds?.getLatestTWAP?.(30)?.value_num ?? null,
-      rows: [], first: {}, firstConf: {}, firstAgree: {}, firstWindow: null, maxEdge: { UP: null, DOWN: null }, path: {},
+      rows: [], first: {}, firstConf: {}, firstAgree: {}, firstWindow: null, maxEdge: { UP: null, DOWN: null }, path: {}, px5: {},
       signals: { UP: 0, DOWN: 0 }, firstSignal: { UP: null, DOWN: null }, trades: [],
       secSig: 0, secPass: 0, anchor: null, firstAnchored: null, gateCmp: { both: 0, onlyActual: 0, onlyAnchored: 0, neither: 0 },
       sigmaSum: 0, sigmaN: 0, sigmaShortSum: 0, sigmaShortN: 0, sigmaLongSum: 0, sigmaLongN: 0, closed: false, srcCount: [0, 0],
@@ -329,12 +331,17 @@ class Shadow {
     if (sigma) { m.sigmaSum += sigma; m.sigmaN++; }
 
     // Foto cada 30s: cómo se movió el mercado
+    let CL = null;
+    if (this.clFn) { try { const v = this.clFn(); CL = Number.isFinite(v) ? v : null; } catch { CL = null; } }
     const bucket = Math.floor(t / 30) * 30;
     if (!m.path[bucket] && S) {
       // btc_move_pct solo si el strike es de Binance (el TWAP de Chainlink está en otra escala: USD vs USDT)
       const move = K && String(m.strikeSource).startsWith('binance') ? rnd((S / K - 1) * 100, 4) : null;
-      m.path[bucket] = { t, btc: rnd(S, 2), btc_move_pct: move, p_up: rnd(p, 4), yes_bid: yesBid, yes_ask: yesAsk, no_bid: noBid, no_ask: noAsk };
+      m.path[bucket] = { t, btc: rnd(S, 2), cl: CL != null ? rnd(CL, 2) : null, btc_move_pct: move, p_up: rnd(p, 4), yes_bid: yesBid, yes_ask: yesAsk, no_bid: noBid, no_ask: noAsk };
     }
+    // Precios cada 5 s para graficar (16/12): Binance (btc) y Chainlink (cl), el que decide el mercado
+    const b5 = Math.floor(t / 5) * 5;
+    if (!m.px5[b5] && (S || CL != null)) m.px5[b5] = [b5, S ? rnd(S, 2) : null, CL != null ? rnd(CL, 2) : null];
 
     if (p == null) return;
     const edges = {
@@ -478,6 +485,8 @@ class Shadow {
       samples: m.rows.length,
       model_src: { chainlink_twap: m.srcCount[1], binance: m.srcCount[0] },
       path: Object.keys(m.path).map(Number).sort((a, b) => a - b).map(k => m.path[k]),
+      px5_cols: ['t', 'btc', 'cl'],
+      px5: Object.keys(m.px5 || {}).map(Number).sort((a, b) => a - b).map(k => m.px5[k]),
       model: {
         decision_edge: DECISION_EDGE,
         min_conf: MIN_CONF,
