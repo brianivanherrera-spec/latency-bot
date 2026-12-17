@@ -42,6 +42,7 @@ const path = require('path');
 const { Logger } = require('./logger');
 const { marketLabel } = require('./market-label');
 const { fetchRestBook, restSizeUpTo, restVwapUpTo } = require('./book-check');
+const { watchCatchup } = require('./ws-catchup');
 const logger = new Logger('PAPER-B');
 
 const GAMMA = 'https://gamma-api.polymarket.com';
@@ -82,6 +83,8 @@ class PaperB {
       // Precio viejo del WS (REST al decidir con el ask más de restGuardTol arriba del WS): no entra. Activa por
       // defecto desde el 15/12 (pedido del usuario); PAPER_B_REST_GUARD=off vuelve a solo medir
       restGuard: env.PAPER_B_REST_GUARD !== 'off', restGuardTol: num(env.PAPER_B_REST_GUARD_TOL, 0.02),
+      // Alcance del WS al ask del REST cuando hay precio viejo (solo registro, 17/12); 0 lo apaga
+      catchupMs: num(env.PAPER_B_CATCHUP_MS, 5000),
       // Con el WS sin datos (wsStale), el fill sale del libro REST a +delayMs (y el registro de +checkMs del REST a
       // +checkMs) en vez del WS congelado, y el intento cuenta normal (15/12). PAPER_B_REST_FALLBACK=off: como antes
       restFallback: env.PAPER_B_REST_FALLBACK !== 'off',
@@ -251,6 +254,11 @@ class PaperB {
       return pos;
     }
     if (phantom) { S.phantom.n++; if (filled) S.phantom.filled++; }
+    // Alcance (17/12, solo registro): cuánto tarda el WS en mostrar el ask que ya tenía el REST al decidir
+    if (phantom && c.catchupMs > 0) {
+      watchCatchup({ getTop: () => ({ ask: this.poly?.getBestAskForToken?.(tokenId) ?? null }), target: { ask: restAsk0 }, fromTs: t0,
+        timeoutMs: c.catchupMs, done: ({ ms, firstChangeMs, last }) => this.log.info(`[${this.tag}] alcance ${side} ${pos.market}: ${ms != null ? `el WS llegó al ask del REST ${px(restAsk0)} en ${ms} ms` : `el WS no llegó al ask del REST ${px(restAsk0)} en ${Math.round(c.catchupMs / 1000)} s (WS ahora ${px(last?.ask)})`}${firstChangeMs != null ? `; primer cambio del WS a los ${firstChangeMs} ms` : '; el WS no cambió'} (desde la decisión; WS al decidir ${px(ask)})`) });
+    }
     if (phantom && c.restGuard) {
       // No se manda la orden; si con el WS llenaba, se guarda para ver cómo habría salido (no cuenta en el P&L)
       if (filled) S.phantomOpen.push(pos);

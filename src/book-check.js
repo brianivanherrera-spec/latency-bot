@@ -18,6 +18,7 @@
 'use strict';
 const { Logger } = require('./logger');
 const logger = new Logger('BOOK-CHECK');
+const { watchCatchup, catchupSummary } = require('./ws-catchup');
 
 const HOST = process.env.CLOB_API_BASE || 'https://clob.polymarket.com';
 const px = v => (v == null ? '—' : `$${Number(v).toFixed(v < 0.01 || v > 0.99 ? 3 : 2)}`);
@@ -67,13 +68,14 @@ class BookCheck {
     this.intervalMs = intervalMs;
     this.summaryMin = summaryMin;
     this.lagMs = lagMs;
+    this.catchupMs = parseInt(process.env.BOOK_CHECK_CATCHUP_MS || '5000');
     this._reset();
     this._timers = [];
   }
 
   _reset() {
     this.s = { n: 0, same: 0, oneCent: 0, more: 0, moreMoving: 0, moreLagged: 0, moreReal: 0, restErr: 0, wsMissing: 0, restMs: [], restAge: [], wsLag: [], since: Date.now(),
-      n2: 0, same2: 0, more2: 0, miss2: 0, fix2: 0 }; // segunda conexión: igual al REST, más de 1¢, sin dato, y en las diferencias del principal igual al REST
+      n2: 0, same2: 0, more2: 0, miss2: 0, fix2: 0, catchMs: [], firstMs: [] }; // segunda conexión: igual al REST, más de 1¢, sin dato, y en las diferencias del principal igual al REST
   }
 
   start() {
@@ -145,6 +147,13 @@ class BookCheck {
       const topAge = r.ts != null && after[i]?.topTs != null ? r.ts - after[i].topTs : null;
       const two = !P2 ? '' : !b2 ? ' | WS2 sin dato'
         : ` | WS2 ${px(b2.bid)}/${px(b2.ask)} (${d2 < 0.0005 ? 'igual al REST' : d2 <= 0.0105 ? 'a 1¢ del REST' : BookCheck.diff(b2, best) < 0.0005 ? 'igual al WS principal' : 'distinto de los dos'}${r.ts != null && b2.topTs != null ? `, fijado ${r.ts - b2.topTs} ms antes que la foto del REST` : ''})`;
+      // Alcance (17/12): cuánto tarda el WS en mostrar el precio que tenía el REST (contado desde la foto del REST)
+      const tok = toks[i][1], S = this.s, fromTs = r.ts ?? Date.now();
+      const tgt = { bid: r.bid != null && r.bid > 0.0005 ? r.bid : null, ask: r.ask != null && r.ask < 0.9995 ? r.ask : null };
+      watchCatchup({ getTop: () => this._ws(tok), target: tgt, fromTs, timeoutMs: this.catchupMs, done: ({ ms, firstChangeMs, last }) => {
+        S.catchMs.push(ms); if (firstChangeMs != null) S.firstMs.push(firstChangeMs);
+        logger.info(`[BOOK-CHECK] alcance ${side}: ${ms != null ? `el WS llegó al REST ${px(tgt.bid)}/${px(tgt.ask)} en ${ms} ms` : `el WS no llegó al REST ${px(tgt.bid)}/${px(tgt.ask)} en ${Math.round(this.catchupMs / 1000)} s (WS ahora ${px(last?.bid)}/${px(last?.ask)})`}${firstChangeMs != null ? `; primer cambio del WS a los ${firstChangeMs} ms` : '; el WS no cambió'} (desde la foto del REST)`);
+      } });
       logger.warn(`[BOOK-CHECK] ⚠️ ${side} ${kind}: WS antes ${px(before[i]?.bid)}/${px(before[i]?.ask)} después ${px(after[i]?.bid)}/${px(after[i]?.ask)} vs REST ${px(r.bid)}/${px(r.ask)} (respuesta ${r.ms} ms${r.age != null ? `, snapshot de hace ${r.age} ms` : ''}${lag != null ? `, retraso del WS ${lag} ms` : ''}${topAge != null ? `, top del WS fijado ${topAge} ms antes que la foto del REST` : ''})${two}`);
     });
   }
@@ -156,6 +165,7 @@ class BookCheck {
     const ages = [...s.restAge].sort((a, b) => a - b);
     const lags = [...s.wsLag].sort((a, b) => a - b);
     return `[BOOK-CHECK] últimos ${mins} min, libro del WS vs API REST de Polymarket (Sí y No, cada ${Math.round(this.intervalMs / 1000)} s): n=${s.n} | iguales ${s.same} (${pct(s.same)}) | 1¢ de diferencia ${s.oneCent} (${pct(s.oneCent)}) | más de 1¢ ${s.more} (con el libro moviéndose ${s.moreMoving}, con el WS atrasado ${s.moreLagged}, con el WS al día ${s.moreReal}) | REST sin respuesta ${s.restErr} | WS sin dato ${s.wsMissing} | REST p50 ${ms.length ? ms[Math.floor(ms.length / 2)] : 'n/a'} ms, snapshot REST de hace p50 ${ages.length ? ages[Math.floor(ages.length / 2)] : 'n/a'} ms | retraso del WS al chequear p50 ${lags.length ? lags[Math.floor(lags.length / 2)] : 'n/a'} ms, máx ${lags.length ? lags[lags.length - 1] : 'n/a'} ms` +
+      (() => { const c = catchupSummary(s.catchMs), f = catchupSummary(s.firstMs); return c.n ? ` | alcance del WS al REST: ${c.ok} de ${c.n} en p50 ${c.p50} ms, p90 ${c.p90} ms, máx ${c.max} ms; no llegó en ${Math.round(this.catchupMs / 1000)} s ${c.miss}${f.n ? ` (primer cambio del WS p50 ${f.p50} ms)` : ''}` : ''; })() +
       (this.probe ? ` | WS2 (medición): igual al REST ${s.same2} de ${s.n2}, más de 1¢ ${s.more2}, sin dato ${s.miss2}; en las ${s.more} diferencias de más de 1¢ del WS principal, WS2 coincidía con el REST (±1¢) en ${s.fix2}` : '');
   }
 }
