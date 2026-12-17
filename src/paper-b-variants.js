@@ -31,7 +31,7 @@ function createVariants({ polyWs, env = process.env, fetchFn = globalThis.fetch 
     polyWs, env, fetchFn, tag: v.tag, name: v.id, overrides: v.overrides,
     stateFile: path.join(dir, `paper-${v.id.toLowerCase()}.json`),
     attFile: path.join(dir, `paper-${v.id.toLowerCase()}-attempts.jsonl`),
-    summaryMin: 60, reportNoEntry: false,
+    summaryMin: 60, reportNoEntry: v.bookSource === 'rest', // BR: una línea por mercado sin entrada (mejor ventaja con el libro REST)
   }), { bookSource: v.bookSource || 'ws' }));
 }
 
