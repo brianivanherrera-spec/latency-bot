@@ -23,6 +23,8 @@ const loopMonitor = require('./loop-monitor');
 const { fetchRestBook } = require('./book-check');
 
 const logger = new Logger('SHADOW');
+const BR_POLL_MS = Math.max(100, parseInt(process.env.BR_POLL_MS || '250', 10) || 250);
+const BR_MAX_AGE_MS = Math.max(200, parseInt(process.env.BR_MAX_AGE_MS || '600', 10) || 600);
 const DATA_DIR = process.env.DATA_DIR || '/data';
 const MARKETS_FILE = path.join(DATA_DIR, 'shadow-markets.jsonl');
 const TICKS_FILE = path.join(DATA_DIR, 'shadow-ticks.jsonl');
@@ -105,6 +107,29 @@ class Shadow {
       .catch(() => { this.stats.restErrors++; })
       .finally(() => this.restInflight.delete(tokenId));
   }
+
+  // Observador con libro REST (BR, 17/12): en su ventana (y 3 s antes) pide el libro REST de los dos tokens cada
+  // BR_POLL_MS (250 ms) y en cada muestra le pasa el top REST si es de hace ≤ BR_MAX_AGE_MS (600 ms); si no, una muestra
+  // sin libro (no decide). No toca la muestra de B ni el registro.
+  _restVariantSample(pv, m, now, T, p, F) {
+    const c = pv.cfg || {}, inWin = T <= (c.tMax ?? 120) + 3 && T >= (c.tMin ?? 30) - 1;
+    if (inWin) this._brPollStart(m); else this._brPollStop();
+    const fresh = tok => { const r = this.restTop.get(tok); return r && now - r.at <= BR_MAX_AGE_MS ? r : null; };
+    const Y = inWin ? fresh(m.yesTokenId) : null, N = inWin ? fresh(m.noTokenId) : null;
+    try { pv.onSample(m, { T, yesBid: Y?.bid ?? null, yesAsk: Y?.ask ?? null, noAsk: N?.ask ?? null, p, src: F?.src ?? null }); } catch (e) { this.stats.errors++; }
+  }
+
+  _brPollStart(m) {
+    if (this._brTimer && this._brMkt === m) return;
+    this._brPollStop();
+    this._brMkt = m;
+    const tick = () => { this._pollRest(m.yesTokenId); this._pollRest(m.noTokenId); this.stats.brPolls = (this.stats.brPolls || 0) + 1; };
+    tick();
+    this._brTimer = setInterval(tick, BR_POLL_MS);
+    if (this._brTimer.unref) this._brTimer.unref();
+  }
+
+  _brPollStop() { if (this._brTimer) clearInterval(this._brTimer); this._brTimer = null; this._brMkt = null; }
 
   _restTop(tokenId, now) {
     const r = this.restTop.get(tokenId);
@@ -311,6 +336,7 @@ class Shadow {
       try { this.paperB.onSample(m, { T, yesBid, yesAsk, noAsk, p, src: F?.src ?? null }); } catch (e) { this.stats.errors++; }
     }
     for (const pv of this.paperVariants || []) {
+      if (pv.bookSource === 'rest') { this._restVariantSample(pv, m, now, T, p, F); continue; }
       try { pv.onSample(m, { T, yesBid, yesAsk, noAsk, p, src: F?.src ?? null }); } catch (e) { this.stats.errors++; }
     }
     if (this.paperCal) {

@@ -39,3 +39,19 @@ del vivo de febrero. Hasta entonces solo se informan.
 - **Resumen del mes de B con filtros** (`[B-FILTROS] MES AAAA-MM ...`): al arrancar y cada día a las 00:xx ARG, desde
   `/data/paper-b-ops.jsonl`, con la z exacta de que lo que saca cada filtro pierde y si cumple el criterio del usuario
   (≥ 30 sacadas, P&L negativo, z ≥ 2), sin las operaciones con el WS sin datos.
+
+## BR — B con el libro REST (agregado el 17/12, pedido del usuario)
+
+Después del pase de Polymarket a NEX (14/12) el WS de mercado llega 0,3-2 s tarde en los movimientos rápidos
+(medido el 17/12: el WS siempre alcanza al REST, p50 0,27 s, máx 2,7 s; las dos conexiones a la vez). B decide
+con el WS, así que sus señales recientes son casi todas atraso y la guarda REST las frena; el atraso también puede
+esconder ventajas reales.
+
+- Regla: la de B tal cual (ancla, ventaja ≥ 8 pts neta, ask $0.30-$0.70, 120-30 s, límite justo, $5), pero el
+  libro sale del REST: en la ventana (y 3 s antes) el shadow pide `/book` de los dos tokens cada `BR_POLL_MS`
+  (250 ms) y le pasa a BR el top si es de hace ≤ `BR_MAX_AGE_MS` (600 ms). El fill también sale del REST
+  (+200/+400 ms). No usa el WS ni lo afecta un corte del WS.
+- Archivos: `/data/paper-br.json`, `/data/paper-br-attempts.jsonl`; log `[PAPER-BR]`. `PAPER_BR=off` lo apaga.
+- Pregunta: ¿con el libro real todavía aparecen ventajas de 8 pts después de NEX, y ganan?
+- Para adoptarlo (reemplazar el libro de B por el REST): ≥ 30 llenadas, z ≥ 2 y OK del usuario. Revisión cuando
+  llegue a 30 llenadas o a fin de enero, lo que pase primero.

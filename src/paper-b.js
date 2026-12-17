@@ -94,6 +94,9 @@ class PaperB {
       // Precio justo: 'anchored' (la regla B) o 'model' (p del modelo tal cual; observador O3) y p mínima del modelo
       // para el lado comprado (O3: 0.8413 = BTC ya a ≥ 1 desvío del strike a favor). B: anchored y 0.
       fair: 'anchored', minModelP: 0,
+      // Libro REST (observador BR, 17/12): decide con el libro REST que le pasa el shadow (src/shadow.js) y llena con el REST a
+      // +checkMs/+delayMs, sin el WS. B: false.
+      restOnly: false,
       // WS sin datos (bitácora 14/12): una reconexión del watchdog del WS de Polymarket hace menos de wsWatchdogMs.
       // Solo registro: el intento queda marcado y no cuenta en las cuentas con el libro REST ni en B con filtros
       // (B decide y llena con el WS igual que siempre). No se usa la edad del top: en mercados quietos es normal
@@ -119,8 +122,9 @@ class PaperB {
     const tol = Math.round(c.restGuardTol * 100);
     const guard = !this.restCheck ? '' : c.restGuard ? `; no entra si el REST al decidir está más de ${tol}¢ arriba del WS` : `; precio viejo del WS (REST al decidir más de ${tol}¢ arriba): solo se mide`;
     const g2 = !this.probe ? '' : `; segunda conexión distinta al decidir (≥ ${Math.round(c.ws2Tol * 100)}¢ y dato ≥ ${c.ws2Ms} ms más nuevo): ${c.ws2Guard ? 'no entra' : 'solo se mide'}`;
+    const src = c.restOnly ? 'con el libro REST (pedido cada 250 ms en la ventana) en vez del WS, ' : '';
     const rule = c.fair === 'model' ? `precio justo = modelo${c.minModelP > 0 ? ` con p del lado ≥ ${c.minModelP}` : ''}` : 'regla anclada';
-    return `${rule}: ventaja ≥ ${Math.round(c.edge * 100)} pts neta de comisión, ask $${c.lo.toFixed(2)}-$${c.hi.toFixed(2)}, ${c.tMax}-${c.tMin} s restantes, $${c.stake} por operación (${lim}, tope $${c.cap.toFixed(2)}), fill a +${c.delayMs} ms (registro a +${c.checkMs} ms)${guard}${g2}`;
+    return `${src}${rule}: ventaja ≥ ${Math.round(c.edge * 100)} pts neta de comisión, ask $${c.lo.toFixed(2)}-$${c.hi.toFixed(2)}, ${c.tMax}-${c.tMin} s restantes, $${c.stake} por operación (${lim}, tope $${c.cap.toFixed(2)}), fill a +${c.delayMs} ms (registro a +${c.checkMs} ms)${guard}${g2}`;
   }
 
   // Resolución de respaldo (reinicios, o si el shadow no resolvió) y resumen cada 5 min
@@ -210,7 +214,8 @@ class PaperB {
     const r1 = restOn ? restBook() : null;
     // WS sin datos con respaldo REST: el libro del WS está congelado, así que el fill y el ask de +checkMs/+delayMs
     // salen del REST (el mismo criterio que la cuenta "con REST"); el intento cuenta normal, ya no queda afuera
-    const restMode = wsStale && restOn && c.restFallback;
+    if (c.restOnly) wsStale = false; // BR no usa el WS: un corte del WS no lo afecta
+    const restMode = restOn && ((wsStale && c.restFallback) || c.restOnly);
     let rb = null;
     if (restMode) {
       const [x1, x2] = await Promise.all([r1, r2]);
@@ -271,7 +276,7 @@ class PaperB {
     if (filled) { S.filled++; S.open.push(pos); } else { S.noFill++; if (pos.fill200) S.only200.push(pos); }
     if (S.only200.length > 200) S.only200.shift();
     this._save();
-    this.log.info(`[${this.tag}] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo ${this.cfg.fair === 'model' ? 'del modelo' : 'anclado'} ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | ask hace 3 s ${trendTxt(pos)} | ask a +${c.checkMs}ms ${px(b200.ask)} → +${c.delayMs}ms ${px(b400.ask)} | orden ${size} a $${limit} | ${filled ? `lleno a $${paid} (ventaja al precio pagado ${(edgePaid * 100).toFixed(1)} pts)` : 'no'}${restMode ? ' | WS SIN DATOS: libro y fill del REST' : ''}${sg ? ` | SEGUNDA CONEXIÓN DISTINTA al decidir: ${sgTxt}; entró igual (se cuenta aparte)` : ''}`);
+    this.log.info(`[${this.tag}] ${side} ${pos.market} | ${pos.secsLeft} s restantes | ask ${px(ask)} vs precio justo ${this.cfg.fair === 'model' ? 'del modelo' : 'anclado'} ${(pa * 100).toFixed(1)}% (ventaja ${(edge * 100).toFixed(1)} pts) | ask hace 3 s ${trendTxt(pos)} | ask a +${c.checkMs}ms ${px(b200.ask)} → +${c.delayMs}ms ${px(b400.ask)} | orden ${size} a $${limit} | ${filled ? `lleno a $${paid} (ventaja al precio pagado ${(edgePaid * 100).toFixed(1)} pts)` : 'no'}${restMode && !c.restOnly ? ' | WS SIN DATOS: libro y fill del REST' : ''}${sg ? ` | SEGUNDA CONEXIÓN DISTINTA al decidir: ${sgTxt}; entró igual (se cuenta aparte)` : ''}`);
     if (restOn) {
       const [b, b2] = await Promise.all([r1, r2]);
       const sz = restSizeUpTo(b, limit);
