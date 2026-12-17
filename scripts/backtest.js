@@ -940,6 +940,12 @@ if (require.main === module) (async () => {
     const h6From = Date.parse(process.env.HIPOTESIS6_DESDE || '2026-10-21T13:00:00Z'), h6Mk = markets.filter(m => m.start >= h6From);
     const c25 = { ...bCfg, e: 0.25 };
     report.paperBHyp6 = { from: new Date(h6From).toISOString(), markets: h6Mk.length, hold: fl(h6Mk, c25), base: fl(h6Mk, bCfg), all: fl(markets, c25) };
+    // Hipótesis (vii), registrada el 17/12 (pedido del usuario; bitácora ~13:05 ARG) con [BACKTEST-NEX]: desde NEX (14/12) B
+    // casi no dispara y la variante con ancla que ignora cambios del mid ≤ 1¢ dio n=37 +9,1¢ z 1,15 (antes n=394 z 4,64).
+    // B con esa ancla; se juzga solo con mercados desde HIPOTESIS7_DESDE y la misma vara (z ≥ 2, ≥ 30 llenadas)
+    const h7From = Date.parse(process.env.HIPOTESIS7_DESDE || '2026-12-17T16:10:00Z'), h7Mk = markets.filter(m => m.start >= h7From);
+    const cTol = { ...bCfg, tol: true };
+    report.paperBHyp7 = { from: new Date(h7From).toISOString(), markets: h7Mk.length, hold: fl(h7Mk, cTol), base: fl(h7Mk, bCfg), all: fl(markets, cTol) };
     // Umbral de ventaja (pedido del usuario del 16/12): B con 5, 6 y 7 pts contra los 8 actuales, con el fill del límite
     // justo, en los mercados desde que se fijó B (fuera de muestra) y en el 40 % más nuevo. "extra" = solo las llenadas con
     // ventaja menor a 8 pts, las que se sumarían al bajar el umbral (entradas nuevas o más tempranas).
@@ -1014,6 +1020,8 @@ if (require.main === module) (async () => {
     console.log(`[BACKTEST-B-HIPOTESIS] (iv) ventaja ≥ 15 pts, fuera de muestra desde ${H4.from.slice(0, 16).replace('T', ' ')} UTC (${H4.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 llenadas acá): ${hx(H4.hold)} | B como está en esos mercados: ${hx(H4.base)} || todos los datos (con los que se eligió, solo referencia): ${hx(H4.all)}`);
     const H6 = report.paperBHyp6;
     console.log(`[BACKTEST-B-HIPOTESIS] (vi) ventaja ≥ 25 pts, fuera de muestra desde ${H6.from.slice(0, 16).replace('T', ' ')} UTC (${H6.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 llenadas acá): ${hx(H6.hold)} | B como está en esos mercados: ${hx(H6.base)} || todos los datos (con los que se eligió, solo referencia): ${hx(H6.all)}`);
+    const H7 = report.paperBHyp7;
+    console.log(`[BACKTEST-B-HIPOTESIS] (vii) ancla que ignora cambios del mid ≤ ${Math.round(ANCHOR_TOL * 100)}¢, fuera de muestra desde ${H7.from.slice(0, 16).replace('T', ' ')} UTC (${H7.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 llenadas acá): ${hx(H7.hold)} | B como está en esos mercados: ${hx(H7.base)} || todos los datos (con los que se eligió, solo referencia): ${hx(H7.all)}`);
     { const U = report.paperBUmbral, pt = e => Math.round(e * 100), ux = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl}`;
       console.log(`[BACKTEST-B-UMBRAL] ventaja mínima de B, fuera de muestra desde ${U.from.slice(0, 16).replace('T', ' ')} UTC (${U.markets} mercados; límite justo margen ${Math.round(bMargin * 100)}): ${U.rows.map(r => `${pt(r.e)} pts: ${hx(r.hold)}`).join(' | ')} || solo las llenadas con ventaja < ${pt(bCfg.e)} pts que se suman: ${U.extra.map(x => `${pt(x.e)} pts: ${ux(x.hold)}`).join(' | ')} || test (40 % más nuevo, ${U.testMarkets} mercados): ${U.rows.map(r => `${pt(r.e)} pts ${hx(r.test)}`).join(' | ')} || extra en test: ${U.extra.map(x => `${pt(x.e)} pts ${ux(x.test)}`).join(' | ')}`); }
     { const N = report.nex, nx = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl} (disparos ${x.fires})`;
