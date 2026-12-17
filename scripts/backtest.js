@@ -41,6 +41,7 @@ const fee = p => FEE * p * (1 - p);
 // Acierto que hace falta para empatar comprando a p como taker: p + comisión. Las z comparan el acierto con
 // esto (hasta el 16/10 lo comparaban con p, sin la comisión, y salían ~0,2-0,3 más altas con n = 30-60)
 const breakEven = p => p + fee(p);
+const ANCHOR_TOL = (v => (Number.isFinite(v) ? v : 0.0105))(parseFloat(process.env.BACKTEST_ANCHOR_TOL));
 const STAKE = 5;
 // Tope de lo que se lee entre el archivo actual y los pedazos rotados (retention.js los rota a 200 MB)
 const MAX_MB = parseFloat(process.env.BACKTEST_MAX_MB || '450');
@@ -133,6 +134,20 @@ async function loadInto(file, byStart, since) {
       if (aMid == null || Math.abs(mid - aMid) > 1e-9) { aMid = mid; aP = r.p; }
       r.pAdj = Math.min(0.999, Math.max(0.001, mid + (r.p - aP)));
     }
+    // NEX (pedido del usuario del 17/12): por fila, si el mid cambió respecto de la fila anterior con dato (midChg) y
+    // cuántos segundos lleva el ancla (aAge); y un ancla que ignora los cambios del mid de hasta ANCHOR_TOL (1¢):
+    // solo se reinicia con un cambio mayor (pAdjT, variante cfg.tol)
+    { let pm = null, aSl = null, tMid = null, tP = null, aM = null;
+      for (const r of rows) {
+        if (!r || r.ya == null || r.yb == null) { pm = null; aSl = null; tMid = null; aM = null; continue; }
+        const mid = (r.ya + r.yb) / 2;
+        r.midChg = pm != null && Math.abs(mid - pm) > 1e-9;
+        if (aM == null || Math.abs(mid - aM) > 1e-9) { aM = mid; aSl = r.sl; }
+        r.aAge = aSl != null ? aSl - r.sl : null;
+        pm = mid;
+        if (tMid == null || Math.abs(mid - tMid) > ANCHOR_TOL + 1e-9) { tMid = mid; tP = r.p; }
+        r.pAdjT = Math.min(0.999, Math.max(0.001, mid + (r.p - tP)));
+      } }
     // La misma ancla con el modelo como sería con FAIR_SIGMA_MODE=blend (pB, ver blendP)
     let bMid = null, bP = null;
     for (const r of rows) {
@@ -167,7 +182,7 @@ function fires(R, i, side, cfg, ask, bid) {
     return side === 'UP' ? mv >= cfg.m : mv <= -cfg.m;
   }
   if (cfg.kind === 'anchored') {
-    const pj = cfg.blend ? r.pAdjB : r.pAdj;
+    const pj = (cfg.blend ? r.pAdjB : cfg.tol ? r.pAdjT : r.pAdj);
     if (pj == null) return false;
     // minTrend: el ask del lado comprado tiene que haber subido al menos eso en los 3 s previos (el mercado ya se
     // mueve a favor; hipótesis del 12/10, ver [BACKTEST-B-HIPOTESIS])
@@ -393,7 +408,7 @@ function limitExec(markets, cfg, buffer) {
 // entre ask + 1¢ y el tope (por defecto, máximo del rango + 2¢, como en vivo). Llena si el ask 1 s después
 // sigue ≤ límite y paga max(ask, ask 1 s después); acciones = floor($5 / límite), como en vivo.
 function fairLimitOf(f, mk, cfg, margin, cap = cfg.hi + 0.02) {
-  const r = mk.rows[f.i], pj = cfg.blend ? r.pAdjB : r.pAdj;
+  const r = mk.rows[f.i], pj = (cfg.blend ? r.pAdjB : cfg.tol ? r.pAdjT : r.pAdj);
   const pa = f.side === 'UP' ? pj : 1 - pj, l0 = pa - margin;
   const L = Math.floor((l0 - fee(Math.min(0.99, Math.max(0.01, l0)))) * 100 + 1e-9) / 100;
   return Math.max(+(f.ask + 0.01).toFixed(2), Math.min(+cap.toFixed(2), L));
@@ -435,7 +450,7 @@ function fireRecords(markets, cfg, margin, cap) {
   for (const mk of markets) {
     const f = firstFire(mk, cfg);
     if (!f) continue;
-    const R = mk.rows, r = R[f.i], pj = cfg.blend ? r.pAdjB : r.pAdj;
+    const R = mk.rows, r = R[f.i], pj = (cfg.blend ? r.pAdjB : cfg.tol ? r.pAdjT : r.pAdj);
     const prev = R[f.i - 3], a3 = prev ? (f.side === 'UP' ? prev.ya : prev.na) : null;
     const L = fairLimitOf(f, mk, cfg, margin, cap), a2 = f.ask2 ?? f.ask;
     const price = Math.max(f.ask, a2), win = f.side === mk.winner, ps = (win ? 1 - price : -price) - fee(price);
@@ -498,7 +513,7 @@ function makerExec(markets, cfg, mode = 'near', endSl = 10) {
       if (r.sl < endSl) break;
       const a = f.side === 'UP' ? r.ya : r.na;
       if (a != null && (joined ? a < X - 1e-9 : a <= X + 1e-9)) { filled = true; break; }
-      const pj = cfg.blend ? r.pAdjB : r.pAdj;
+      const pj = (cfg.blend ? r.pAdjB : cfg.tol ? r.pAdjT : r.pAdj);
       if (pj != null && (f.side === 'UP' ? pj : 1 - pj) < X) { canc++; break; }
     }
     if (!filled) continue;
@@ -929,6 +944,19 @@ if (require.main === module) (async () => {
     // justo, en los mercados desde que se fijó B (fuera de muestra) y en el 40 % más nuevo. "extra" = solo las llenadas con
     // ventaja menor a 8 pts, las que se sumarían al bajar el umbral (entradas nuevas o más tempranas).
     const sumPnl = a => +a.reduce((t, x) => t + x.pnl, 0).toFixed(2);
+    // NEX (14/12): cambios del mid y B antes y después, y la variante con ancla tolerante (pedido del usuario del 17/12)
+    { const nFrom = Date.parse(process.env.NEX_DESDE || '2026-12-14T00:00:00Z'), preFrom = nFrom - 14 * 86400000;
+      const tCfg = { ...bCfg, tol: true };
+      const win = mks => { let n = 0, ch = 0; const ages = [];
+        for (const mk of mks) for (const r of mk.rows) { if (!r || r.sl > bCfg.tMax || r.sl < bCfg.tMin || r.midChg == null) continue; n++; if (r.midChg) ch++; if (r.aAge != null) ages.push(r.aAge); }
+        ages.sort((a, b) => a - b); const q = p => (ages.length ? ages[Math.min(ages.length - 1, Math.floor(p * ages.length))] : null);
+        return { midChgPct: n ? +(ch / n * 100).toFixed(1) : null, ageP50: q(0.5), ageP90: q(0.9) }; };
+      const part = mks => { const b = fl(mks, bCfg); return { markets: mks.length, ...win(mks), firesPer100: mks.length ? +(b.fires / mks.length * 100).toFixed(1) : null, b, t: fl(mks, tCfg) }; };
+      const pre = markets.filter(m => m.start >= preFrom && m.start < nFrom), post = markets.filter(m => m.start >= nFrom);
+      const byD = new Map();
+      for (const mk of markets.filter(m => m.start >= nFrom - 21 * 86400000)) { const k = new Date(mk.start).toISOString().slice(5, 10); if (!byD.has(k)) byD.set(k, []); byD.get(k).push(mk); }
+      report.nex = { from: new Date(nFrom).toISOString(), preFrom: new Date(preFrom).toISOString(), pre: part(pre), post: part(post), allT: fl(bMk, tCfg),
+        days: [...byD.entries()].map(([day, mks]) => ({ day, midChgPct: win(mks).midChgPct, fb: mks.filter(m => firstFire(m, bCfg)).length, ft: mks.filter(m => firstFire(m, tCfg)).length })) }; }
     report.paperBUmbral = { from: new Date(bFrom).toISOString(), markets: bMk.length, testMarkets: test.length,
       rows: [0.05, 0.06, 0.07, 0.08].map(e => ({ e, hold: fl(bMk, { ...bCfg, e }), test: fl(test, { ...bCfg, e }) })),
       extra: [0.05, 0.06, 0.07].map(e => { const r = fireRecords(bMk, { ...bCfg, e }, bMargin).filter(x => x.filled && x.edge < bCfg.e - 1e-9);
@@ -988,6 +1016,11 @@ if (require.main === module) (async () => {
     console.log(`[BACKTEST-B-HIPOTESIS] (vi) ventaja ≥ 25 pts, fuera de muestra desde ${H6.from.slice(0, 16).replace('T', ' ')} UTC (${H6.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 llenadas acá): ${hx(H6.hold)} | B como está en esos mercados: ${hx(H6.base)} || todos los datos (con los que se eligió, solo referencia): ${hx(H6.all)}`);
     { const U = report.paperBUmbral, pt = e => Math.round(e * 100), ux = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl}`;
       console.log(`[BACKTEST-B-UMBRAL] ventaja mínima de B, fuera de muestra desde ${U.from.slice(0, 16).replace('T', ' ')} UTC (${U.markets} mercados; límite justo margen ${Math.round(bMargin * 100)}): ${U.rows.map(r => `${pt(r.e)} pts: ${hx(r.hold)}`).join(' | ')} || solo las llenadas con ventaja < ${pt(bCfg.e)} pts que se suman: ${U.extra.map(x => `${pt(x.e)} pts: ${ux(x.hold)}`).join(' | ')} || test (40 % más nuevo, ${U.testMarkets} mercados): ${U.rows.map(r => `${pt(r.e)} pts ${hx(r.test)}`).join(' | ')} || extra en test: ${U.extra.map(x => `${pt(x.e)} pts ${ux(x.test)}`).join(' | ')}`); }
+    { const N = report.nex, nx = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl} (disparos ${x.fires})`;
+      const sx = x => `${x.markets} mercados, mid cambió en ${x.midChgPct} % de los segundos de la ventana (120-30 s), ancla de p50 ${x.ageP50} s / p90 ${x.ageP90} s, disparos de B ${x.firesPer100} cada 100 mercados`;
+      console.log(`[BACKTEST-NEX] antes de NEX (${N.preFrom.slice(0, 10)} a ${N.from.slice(0, 10)}): ${sx(N.pre)} || desde NEX (${N.from.slice(0, 16).replace('T', ' ')} UTC): ${sx(N.post)}`);
+      console.log(`[BACKTEST-NEX] B como está: antes ${nx(N.pre.b)} | desde NEX ${nx(N.post.b)} || B con ancla que ignora cambios del mid ≤ ${Math.round(ANCHOR_TOL * 100)}¢ (variante, solo medición): antes ${nx(N.pre.t)} | desde NEX ${nx(N.post.t)} | todo desde ${report.paperB.from.slice(0, 10)} ${nx(N.allT)}`);
+      console.log(`[BACKTEST-NEX] por día (UTC), % de segundos de la ventana con cambio del mid / disparos de B / de la variante: ${N.days.map(d => `${d.day} ${d.midChgPct}% ${d.fb}/${d.ft}`).join(' | ')}`); }
     console.log(`[BACKTEST-B-MAKER] regla de la cuenta B como maker (compra límite sin comisión; se cancela si el precio justo anclado baja de la orden; llena si el ask baja hasta la orden antes de los últimos 10 s): ${P.maker.map(m => `${m.mode === 'near' ? '1¢ debajo del ask (o en el bid)' : '3¢ debajo del ask'}: todos ${mx(m.all)} | test ${mx(m.test)} | fuera de muestra ${mx(m.holdout)}`).join(' || ')}`); }
   { const t = report.trend2h, sd3 = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare}`;
     const ln = (lab, x) => `[BACKTEST-TEND2H] ${lab}: a favor ${sd3(x.fav)} | neutra ${sd3(x.neu)} | en contra ${sd3(x.against)} | a favor − en contra ${x.diff == null ? 'n/a' : `${(x.diff * 100).toFixed(1)}¢/acc z=${x.zDiff}`}${x.noData ? ` | sin dato de 2 h: ${x.noData}` : ''}`;
