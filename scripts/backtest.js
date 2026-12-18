@@ -173,7 +173,23 @@ async function loadInto(file, byStart, since) {
 }
 
 // Hipótesis (viii): compra al abrir el lado favorito del mercado. Devuelve las operaciones de cada tramo.
-function openFavTrades(mks, { fromSl = 297, minFav = 0.55 } = {}) {
+// fromSl: segundos restantes de la fila que decide (297 = 3 s de abierto, 270 = 30 s). minGap: Chainlink tiene que ir
+// al menos esos dólares a favor del favorito en esa fila (variantes del 18/12). El archivo de ticks no guarda
+// Chainlink: se reconstruye invirtiendo el modelo (twapFairUp con T ≥ 60 s): P − K ≈ Φ⁻¹(p)·σ·K·√(T − 40); contra
+// el Chainlink real cada 5 s (361 mercados) el error fue de $6 en la mediana y $23 en el p90.
+function invNorm(p) {
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+  const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+  const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  const q0 = Math.min(1 - 1e-4, Math.max(1e-4, p));
+  if (q0 < 0.02425) { const q = Math.sqrt(-2 * Math.log(q0)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  if (q0 > 1 - 0.02425) return -invNorm(1 - q0);
+  const q = q0 - 0.5, r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+const clGap = (m, r) => (m.strike && r && r.p != null && r.sig > 0 && r.sl > 40 ? invNorm(r.p) * (r.sig / 1e6) * m.strike * Math.sqrt(r.sl - 40) : null);
+function openFavTrades(mks, { fromSl = 297, minFav = 0.55, minGap = null } = {}) {
   const out = [];
   for (const m of mks) {
     if (m.period != null && m.period !== 300000) continue;
@@ -183,6 +199,7 @@ function openFavTrades(mks, { fromSl = 297, minFav = 0.55 } = {}) {
     const mid = (R[i].ya + R[i].yb) / 2, fav = Math.max(mid, 1 - mid);
     if (fav < minFav) continue;
     const side = mid > 0.5 ? 'UP' : 'DOWN';
+    if (minGap != null) { const g = clGap(m, R[i]); if (g == null || g * (side === 'UP' ? 1 : -1) < minGap) continue; }
     let e = null; for (let k = i + 1; k < R.length && k <= i + 3; k++) { const r = R[k]; if (r && r.sl <= R[i].sl - 1) { e = r; break; } }
     const a = e ? (side === 'UP' ? e.ya : e.na) : null;
     if (a == null || a <= 0 || a >= 1) continue;
@@ -199,14 +216,21 @@ function tradeStats(t, markets) {
 }
 function openFavStats(markets) {
   const from = Date.parse(process.env.HIPOTESIS8_DESDE || '2026-12-18T14:30:00Z');
-  const sFrom = Date.parse('2026-12-16T12:40:00Z'), nexFrom = Date.parse(process.env.NEX_DESDE || '2026-12-14T00:00:00Z');
+  const sFrom = Date.parse('2026-12-16T15:40:00Z'), nexFrom = Date.parse(process.env.NEX_DESDE || '2026-12-14T00:00:00Z');
   const all = openFavTrades(markets), cnt = f => markets.filter(f).length;
   const sub = f => tradeStats(all.filter(x => f(x.start)), cnt(m => f(m.start)));
   const before = all.filter(x => x.start < sFrom);
   return { from: new Date(from).toISOString(), sampleFrom: new Date(sFrom).toISOString(),
     hold: sub(s => s >= from), before: tradeStats(before, cnt(m => m.start < sFrom)), nex: sub(s => s >= nexFrom),
     sample: sub(s => s >= sFrom && s < from),
-    byPrice: [[0.55, 0.6], [0.6, 0.65], [0.65, 0.75], [0.75, 0.95]].map(([lo, hi]) => ({ lo, hi, s: tradeStats(before.filter(x => x.fav >= lo && x.fav < hi), null) })) };
+    byPrice: [[0.55, 0.6], [0.6, 0.65], [0.65, 0.75], [0.75, 0.95]].map(([lo, hi]) => ({ lo, hi, s: tradeStats(before.filter(x => x.fav >= lo && x.fav < hi), null) })),
+    // Variantes registradas el 18/12 ~12:40 ARG (pedido del usuario), con las mismas fotos de apertura: (b) entrar recién a
+    // los 30 s si Chainlink va ≥ $40 a favor del favorito (n=128 91 % +11¢ z 4,5); (c) entrar a los 3 s solo si al abrir
+    // ya va ≥ $10 a favor (n=314 74 % +8,8¢ z 3,6). Fuera de muestra desde HIPOTESIS8B_DESDE.
+    variants: (() => { const vFrom = Date.parse(process.env.HIPOTESIS8B_DESDE || '2026-12-18T15:30:00Z');
+      return [['b', 'a los 30 s con Chainlink ≥ $40 a favor', { fromSl: 270, minGap: 40 }], ['c', 'a los 3 s con Chainlink ≥ $10 a favor', { fromSl: 297, minGap: 10 }]].map(([id, label, o]) => {
+        const t = openFavTrades(markets, o), f = g => tradeStats(t.filter(x => g(x.start)), cnt(m => g(m.start)));
+        return { id, label, from: new Date(vFrom).toISOString(), hold: f(x => x >= vFrom), before: f(x => x < sFrom), nex: f(x => x >= nexFrom), sample: f(x => x >= sFrom && x < vFrom) }; }); })() };
 }
 
 // ¿La fila i dispara la regla para este lado? (según la familia)
@@ -800,7 +824,7 @@ function evGrid(markets) {
   }).sort((x, y) => x.k < y.k ? -1 : 1);
 }
 
-module.exports = { openFavTrades, openFavStats, tradeStats, dropWsStale, load, inputFiles, depthSplit, loadLiveAttempts, attachLive, liveAttemptFiles, firstFire, entry, evaluate, limitExec, fairLimitOf, fairLimitExec, btcSeries, priceAt, trendSplit, anchorSplit, byDay,
+module.exports = { clGap, invNorm, openFavTrades, openFavStats, tradeStats, dropWsStale, load, inputFiles, depthSplit, loadLiveAttempts, attachLive, liveAttemptFiles, firstFire, entry, evaluate, limitExec, fairLimitOf, fairLimitExec, btcSeries, priceAt, trendSplit, anchorSplit, byDay,
   normInv, blendP, fireRecords, cutStats, cutStats2, makerExec, modelVsMarket };
 if (require.main === module) (async () => {
   const t0 = Date.now();
@@ -1067,7 +1091,8 @@ if (require.main === module) (async () => {
     const H7 = report.paperBHyp7;
     console.log(`[BACKTEST-B-HIPOTESIS] (vii) ancla que ignora cambios del mid ≤ ${Math.round(ANCHOR_TOL * 100)}¢, fuera de muestra desde ${H7.from.slice(0, 16).replace('T', ' ')} UTC (${H7.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 llenadas acá): ${hx(H7.hold)} | B como está en esos mercados: ${hx(H7.base)} || todos los datos (con los que se eligió, solo referencia): ${hx(H7.all)}`);
     { const H8 = report.paperBHyp8, ox = x => `n=${x.n} WR=${x.wr} EV/acc=${x.ev} z=${x.z} P&L=$${x.pnl}`;
-      console.log(`[BACKTEST-B-HIPOTESIS] (viii) comprar el favorito del mercado a los 3 s de abrir (mid ≥ 0,55; ask 1 s después; $5), fuera de muestra desde ${H8.from.slice(0, 16).replace('T', ' ')} UTC (${H8.hold.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 acá): ${ox(H8.hold)} || antes de la muestra (hasta ${H8.sampleFrom.slice(0, 16).replace('T', ' ')} UTC, control): ${ox(H8.before)} | por precio del favorito: ${H8.byPrice.map(b => `${b.lo.toFixed(2)}-${b.hi.toFixed(2)} ${ox(b.s)}`).join(' | ')} | desde NEX ${ox(H8.nex)} || la muestra (16/12-18/12, con la que se eligió): ${ox(H8.sample)}`); }
+      console.log(`[BACKTEST-B-HIPOTESIS] (viii) comprar el favorito del mercado a los 3 s de abrir (mid ≥ 0,55; ask 1 s después; $5), fuera de muestra desde ${H8.from.slice(0, 16).replace('T', ' ')} UTC (${H8.hold.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 acá): ${ox(H8.hold)} || antes de la muestra (hasta ${H8.sampleFrom.slice(0, 16).replace('T', ' ')} UTC, control): ${ox(H8.before)} | por precio del favorito: ${H8.byPrice.map(b => `${b.lo.toFixed(2)}-${b.hi.toFixed(2)} ${ox(b.s)}`).join(' | ')} | desde NEX ${ox(H8.nex)} || la muestra (16/12-18/12, con la que se eligió): ${ox(H8.sample)}`);
+      for (const v of H8.variants) console.log(`[BACKTEST-B-HIPOTESIS] (viii-${v.id}) favorito ${v.label} (ask 1 s después; $5; Chainlink reconstruido del modelo), fuera de muestra desde ${v.from.slice(0, 16).replace('T', ' ')} UTC (${v.hold.markets} mercados; z ≥ 2 y ≥ 30 acá): ${ox(v.hold)} || antes de la muestra (control): ${ox(v.before)} | desde NEX ${ox(v.nex)} | la muestra: ${ox(v.sample)}`); }
     { const U = report.paperBUmbral, pt = e => Math.round(e * 100), ux = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl}`;
       console.log(`[BACKTEST-B-UMBRAL] ventaja mínima de B, fuera de muestra desde ${U.from.slice(0, 16).replace('T', ' ')} UTC (${U.markets} mercados; límite justo margen ${Math.round(bMargin * 100)}): ${U.rows.map(r => `${pt(r.e)} pts: ${hx(r.hold)}`).join(' | ')} || solo las llenadas con ventaja < ${pt(bCfg.e)} pts que se suman: ${U.extra.map(x => `${pt(x.e)} pts: ${ux(x.hold)}`).join(' | ')} || test (40 % más nuevo, ${U.testMarkets} mercados): ${U.rows.map(r => `${pt(r.e)} pts ${hx(r.test)}`).join(' | ')} || extra en test: ${U.extra.map(x => `${pt(x.e)} pts ${ux(x.test)}`).join(' | ')}`); }
     { const N = report.nex, nx = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl} (disparos ${x.fires})`;

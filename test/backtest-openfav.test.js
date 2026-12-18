@@ -25,3 +25,15 @@ const s = tradeStats(t, 4);
 assert.strictEqual(s.n, 2); assert.strictEqual(s.wr, 0.5);
 assert.deepStrictEqual(tradeStats([], 0).n, 0);
 console.log('backtest-openfav ok');
+
+// Variantes con Chainlink reconstruido del modelo
+const { clGap, invNorm } = require('../scripts/backtest');
+assert.ok(Math.abs(invNorm(0.975) - 1.95996) < 1e-3 && Math.abs(invNorm(0.5)) < 1e-9 && Math.abs(invNorm(0.01) + 2.3263) < 1e-3);
+const K = 44000, sig = 60e-6, T = 270, want = 30; // Chainlink $30 sobre el strike
+const pUp = require('../src/fair-value').normCdf(want / (sig * K * Math.sqrt(T - 40)));
+assert.ok(Math.abs(clGap({ strike: K }, { p: pUp, sig: sig * 1e6, sl: T }) - want) < 0.5);
+const rowG = (sl, ya, yb, na, p) => ({ sl, p, sig: 60, ya, yb, nb: 1 - ya, na });
+const mG = { start: 9, winner: 'UP', period: 300000, strike: K, rows: [rowG(270, 0.7, 0.69, 0.31, pUp), rowG(269, 0.71, 0.7, 0.3, pUp)] };
+assert.strictEqual(openFavTrades([mG], { fromSl: 270, minGap: 25 }).length, 1);
+assert.strictEqual(openFavTrades([mG], { fromSl: 270, minGap: 40 }).length, 0);
+console.log('backtest-openfav variantes ok');
