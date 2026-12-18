@@ -20,6 +20,7 @@ const { PnLTracker } = require('./tracker');
 const { Logger } = require('./logger');
 const loopMonitor = require('./loop-monitor');
 const { fetchRestBook, restSizeUpTo } = require('./book-check');
+const { PaperOpenFav } = require('./paper-open-fav');
 const { marketLabel } = require('./market-label');
 const config = require('./config');
 const { randomUUID } = require('crypto');
@@ -1377,6 +1378,7 @@ async function main() {
         const parts = [];
         if (twS != null && twC != null) parts.push(`TWAP60 ${fmtRes(twS, twC)}`);
         saveOpenSnaps(mkt, rtS != null && rtC != null ? (rtC >= rtS ? 'UP' : 'DOWN') : null, rtS, rtC);
+        try { paperOF?.settle(mkt, rtS != null && rtC != null ? (rtC >= rtS ? 'UP' : 'DOWN') : null); } catch (e) { logger.warn(`[PAPER-OF] cierre: ${e.message}`); }
         // Resultado para el cierre: TWAP RTDS (fuente de Polymarket) > TWAP propio > spot Chainlink
         const win = (a, b) => (a != null && b != null) ? (b >= a ? 'UP' : 'DOWN') : null;
         const winRt = win(rtS, rtC), winTw = win(twS, twC), winCl = win(clS, clC);
@@ -1821,6 +1823,12 @@ async function main() {
   // FAIR y el book de Polymarket en los primeros segundos de cada mercado; al cierre se
   // agrega el resultado (TWAP publicado) y se guarda en open-snaps.jsonl.
   const OPEN_SNAP_OFFSETS_S = [1, 3, 5, 10, 20, 30];
+  // Observador OF (favorito al abrir, 18/12): decide en las fotos de +3 s y +30 s con el libro REST; solo paper
+  const paperOF = process.env.PAPER_OF === 'off' ? null : new PaperOpenFav({ logger, label: m => marketLabel(m?.question) });
+  if (paperOF) {
+    logger.info('[PAPER-OF] ✅ Observador OF activo (no toca ninguna cuenta) — favorito al abrir con el libro REST: OF a los 3 s; OFb a los 30 s con Chainlink ≥ $40 a favor; OFc a los 3 s con Chainlink ≥ $10 a favor | $5, límite ask + 2¢, fill con el REST a +200 ms');
+    const h = setInterval(() => logger.info(paperOF.summary()), 60 * 60000); h.unref?.();
+  }
   const OPEN_SNAPS_FILE = path.join(process.env.DATA_DIR || '/data', 'open-snaps.jsonl');
   const takeOpenSnap = (mkt, offsetS) => {
     if (cachedMarket !== mkt) return; // ya cambió de mercado
@@ -1843,6 +1851,7 @@ async function main() {
     (mkt._openSnaps = mkt._openSnaps || []).push(snap);
     const diff = snap.spot_cl != null && snap.strike != null ? (snap.spot_cl - snap.strike).toFixed(1) : 'n/a';
     logger.info(`[OPEN-SNAP] +${offsetS}s | spot−strike=${diff} | FAIR up=${snap.fair_up ?? 'n/a'} (${snap.fair_src ?? '-'}) | YES ${snap.yes_bid ?? '-'}/${snap.yes_ask ?? '-'} NO ${snap.no_bid ?? '-'}/${snap.no_ask ?? '-'} | edge UP=${snap.edge_up ?? 'n/a'} DOWN=${snap.edge_down ?? 'n/a'}`);
+    if (paperOF) paperOF.onSnap(mkt, offsetS, snap).catch(e => logger.warn(`[PAPER-OF] ${e.message}`));
   };
   setInterval(() => {
     const mkt = cachedMarket;

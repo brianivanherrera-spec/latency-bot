@@ -1,0 +1,49 @@
+'use strict';
+// Observador OF (favorito al abrir): decide con el REST, llena a +200 ms y liquida al cierre
+const assert = require('assert');
+const fs = require('fs'); const os = require('os'); const path = require('path');
+const { PaperOpenFav } = require('../src/paper-open-fav');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'of-'));
+const lines = []; const logger = { info: m => lines.push(m), warn: m => lines.push('WARN ' + m) };
+let books = {};
+const fetchFn = async url => { const tok = url.split('token_id=')[1]; const b = books[tok];
+  return { ok: !!b, status: b ? 200 : 500, json: async () => b }; };
+const book = (bid, ask, size = 100) => ({ bids: [{ price: String(bid), size: '100' }], asks: [{ price: String(ask), size: String(size) }], timestamp: String(Date.now()) });
+
+const keep = setInterval(() => {}, 1000);
+(async () => {
+  const of = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir, TAKER_FEE_RATE: '0.072' } });
+  const mkt = { startTime: 1000, yesTokenId: 'Y', noTokenId: 'N', question: 'm1' };
+  // UP favorito (mid 0.645), Chainlink +$20 a favor
+  books = { Y: book(0.64, 0.65), N: book(0.35, 0.36) };
+  await of.onSnap(mkt, 3, { spot_cl: 100020, strike: 100000 });
+  const A = of.state.acc;
+  assert.strictEqual(A.OF.fills, 1); assert.strictEqual(A.OFc.fills, 1); assert.strictEqual(A.OFb.tries, 0);
+  // a los 30 s: solo +$20 a favor → OFb no entra
+  await of.onSnap(mkt, 30, { spot_cl: 100020, strike: 100000 });
+  assert.strictEqual(A.OFb.tries, 0);
+  // repetir la misma foto no duplica
+  await of.onSnap(mkt, 3, { spot_cl: 100020, strike: 100000 });
+  assert.strictEqual(A.OF.tries, 1);
+  of.settle(mkt, 'UP');
+  assert.strictEqual(A.OF.w, 1);
+  // 7,46 acciones (=$5 al límite $0.67) llenadas a $0.65: 7,46 × (0,35 − 0,072·0,65·0,35)
+  assert.ok(Math.abs(A.OF.pnl - 2.49) < 0.01, 'pnl ' + A.OF.pnl);
+  // mercado parejo: no opera
+  const m2 = { startTime: 2000, yesTokenId: 'Y', noTokenId: 'N', question: 'm2' };
+  books = { Y: book(0.50, 0.52), N: book(0.48, 0.50) };
+  await of.onSnap(m2, 3, { spot_cl: 1, strike: 1 });
+  assert.strictEqual(A.OF.tries, 1);
+  // DOWN favorito, sin libro suficiente a +200 ms → sin fill
+  const m3 = { startTime: 3000, yesTokenId: 'Y', noTokenId: 'N', question: 'm3' };
+  books = { Y: book(0.30, 0.31), N: book(0.69, 0.70, 1) };
+  await of.onSnap(m3, 3, { spot_cl: 99950, strike: 100000 });
+  assert.strictEqual(A.OF.noFill, 1);
+  // persistencia
+  const again = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir } });
+  assert.strictEqual(again.state.acc.OF.w, 1);
+  assert.ok(lines.some(l => l.includes('[PAPER-OF] WIN OF UP')));
+  assert.ok(of.summary().includes('OFb'));
+  console.log('paper-open-fav ok'); clearInterval(keep);
+})().catch(e => { console.error(e); process.exit(1); });

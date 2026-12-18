@@ -55,3 +55,20 @@ esconder ventajas reales.
 - Pregunta: ¿con el libro real todavía aparecen ventajas de 8 pts después de NEX, y ganan?
 - Para adoptarlo (reemplazar el libro de B por el REST): ≥ 30 llenadas, z ≥ 2 y OK del usuario. Revisión cuando
   llegue a 30 llenadas o a fin de enero, lo que pase primero.
+
+## OF — favorito al abrir (desde el 18/12, pedido del usuario)
+
+Hipótesis (viii) del backtest llevada a paper con el libro REST real (`src/paper-open-fav.js`), para ver si las compras
+de los primeros segundos se llenan de verdad (el backtest supone el ask de 1 s después). No toca ninguna cuenta.
+
+- **OF**: a los 3 s de abrir, si el mid del Sí en el libro REST está a ≥ 5¢ de 0,50, compra el lado favorito.
+- **OFb**: a los 30 s, solo si Chainlink va ≥ $40 a favor del favorito.
+- **OFc**: a los 3 s, solo si Chainlink ya va ≥ $10 a favor del favorito.
+
+Ejecución: $5, límite = ask REST al decidir + 2¢, fill si el libro REST a +200 ms alcanza hasta el límite (precio
+promedio de los niveles), comisión TAKER_FEE_RATE·p·(1−p). Resultado por TWAP de Chainlink (RTDS). Estado en
+`/data/paper-of.json`; líneas `[PAPER-OF]` (entrada, WIN/LOSS, Balance cada hora). `PAPER_OF=off` lo apaga.
+
+Evidencia al registrarlas (todas elegidas mirando los mismos datos, 16/12-18/12): OF n=372 72 % +7,4¢ z 3,2; OFb n=128
+91 % +11¢ z 4,5; OFc n=314 74 % +8,8¢ z 3,6. En el backtest las tres pierden antes del 14/12 (control) y ganan después.
+**Criterio:** ≥ 30 llenadas, z ≥ 2 con el REST y OK del usuario. Revisión con el resto de los observadores.
