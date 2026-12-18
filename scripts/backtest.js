@@ -172,6 +172,43 @@ async function loadInto(file, byStart, since) {
   }
 }
 
+// Hipótesis (viii): compra al abrir el lado favorito del mercado. Devuelve las operaciones de cada tramo.
+function openFavTrades(mks, { fromSl = 297, minFav = 0.55 } = {}) {
+  const out = [];
+  for (const m of mks) {
+    if (m.period != null && m.period !== 300000) continue;
+    const R = m.rows; let i = -1;
+    for (let k = 0; k < R.length; k++) { const r = R[k]; if (r && r.sl <= fromSl && r.sl >= fromSl - 10 && r.ya != null && r.yb != null && r.na != null) { i = k; break; } }
+    if (i < 0) continue;
+    const mid = (R[i].ya + R[i].yb) / 2, fav = Math.max(mid, 1 - mid);
+    if (fav < minFav) continue;
+    const side = mid > 0.5 ? 'UP' : 'DOWN';
+    let e = null; for (let k = i + 1; k < R.length && k <= i + 3; k++) { const r = R[k]; if (r && r.sl <= R[i].sl - 1) { e = r; break; } }
+    const a = e ? (side === 'UP' ? e.ya : e.na) : null;
+    if (a == null || a <= 0 || a >= 1) continue;
+    const sh = 5 / a, win = side === m.winner;
+    out.push({ start: m.start, fav, a, win, perShare: (win ? 1 : 0) - a - fee(a), pnl: sh * ((win ? 1 : 0) - a - fee(a)) });
+  }
+  return out;
+}
+function tradeStats(t, markets) {
+  const n = t.length; if (!n) return { n: 0, wr: null, ev: null, z: null, pnl: 0, markets };
+  const mu = t.reduce((s, x) => s + x.perShare, 0) / n, sd = Math.sqrt(t.reduce((s, x) => s + (x.perShare - mu) ** 2, 0) / Math.max(1, n - 1));
+  return { n, wr: +(t.filter(x => x.win).length / n).toFixed(3), ev: +mu.toFixed(4), z: sd ? +(mu / (sd / Math.sqrt(n))).toFixed(2) : null,
+    pnl: +t.reduce((s, x) => s + x.pnl, 0).toFixed(2), markets };
+}
+function openFavStats(markets) {
+  const from = Date.parse(process.env.HIPOTESIS8_DESDE || '2026-12-18T14:30:00Z');
+  const sFrom = Date.parse('2026-12-16T12:40:00Z'), nexFrom = Date.parse(process.env.NEX_DESDE || '2026-12-14T00:00:00Z');
+  const all = openFavTrades(markets), cnt = f => markets.filter(f).length;
+  const sub = f => tradeStats(all.filter(x => f(x.start)), cnt(m => f(m.start)));
+  const before = all.filter(x => x.start < sFrom);
+  return { from: new Date(from).toISOString(), sampleFrom: new Date(sFrom).toISOString(),
+    hold: sub(s => s >= from), before: tradeStats(before, cnt(m => m.start < sFrom)), nex: sub(s => s >= nexFrom),
+    sample: sub(s => s >= sFrom && s < from),
+    byPrice: [[0.55, 0.6], [0.6, 0.65], [0.65, 0.75], [0.75, 0.95]].map(([lo, hi]) => ({ lo, hi, s: tradeStats(before.filter(x => x.fav >= lo && x.fav < hi), null) })) };
+}
+
 // ¿La fila i dispara la regla para este lado? (según la familia)
 function fires(R, i, side, cfg, ask, bid) {
   const r = R[i];
@@ -763,7 +800,7 @@ function evGrid(markets) {
   }).sort((x, y) => x.k < y.k ? -1 : 1);
 }
 
-module.exports = { dropWsStale, load, inputFiles, depthSplit, loadLiveAttempts, attachLive, liveAttemptFiles, firstFire, entry, evaluate, limitExec, fairLimitOf, fairLimitExec, btcSeries, priceAt, trendSplit, anchorSplit, byDay,
+module.exports = { openFavTrades, openFavStats, tradeStats, dropWsStale, load, inputFiles, depthSplit, loadLiveAttempts, attachLive, liveAttemptFiles, firstFire, entry, evaluate, limitExec, fairLimitOf, fairLimitExec, btcSeries, priceAt, trendSplit, anchorSplit, byDay,
   normInv, blendP, fireRecords, cutStats, cutStats2, makerExec, modelVsMarket };
 if (require.main === module) (async () => {
   const t0 = Date.now();
@@ -946,6 +983,13 @@ if (require.main === module) (async () => {
     const h7From = Date.parse(process.env.HIPOTESIS7_DESDE || '2026-12-17T16:10:00Z'), h7Mk = markets.filter(m => m.start >= h7From);
     const cTol = { ...bCfg, tol: true };
     report.paperBHyp7 = { from: new Date(h7From).toISOString(), markets: h7Mk.length, hold: fl(h7Mk, cTol), base: fl(h7Mk, bCfg), all: fl(markets, cTol) };
+    // Hipótesis (viii), registrada el 18/12 (pedido del usuario; bitácora ~11:20 ARG): con las fotos de apertura
+    // ([OPEN-SNAP], 543 mercados del 16/12 al 18/12) comprar al ask el lado favorito del mercado a los ~3 s de abrir
+    // (mid ≥ 0,55) dio n=372 72 % +7,4¢/acc z 3,2. Acá: favorito según el mid de la primera fila con libro desde los
+    // 3 s, compra al ask de 1 s después (como el resto del backtest), $5 por operación, una por mercado. Se juzga solo
+    // con mercados desde HIPOTESIS8_DESDE (z ≥ 2, ≥ 30 operaciones); lo anterior al 16/12 12:40 UTC es fuera de
+    // la muestra con que se eligió y sirve de control.
+    report.paperBHyp8 = openFavStats(markets);
     // Umbral de ventaja (pedido del usuario del 16/12): B con 5, 6 y 7 pts contra los 8 actuales, con el fill del límite
     // justo, en los mercados desde que se fijó B (fuera de muestra) y en el 40 % más nuevo. "extra" = solo las llenadas con
     // ventaja menor a 8 pts, las que se sumarían al bajar el umbral (entradas nuevas o más tempranas).
@@ -1022,6 +1066,8 @@ if (require.main === module) (async () => {
     console.log(`[BACKTEST-B-HIPOTESIS] (vi) ventaja ≥ 25 pts, fuera de muestra desde ${H6.from.slice(0, 16).replace('T', ' ')} UTC (${H6.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 llenadas acá): ${hx(H6.hold)} | B como está en esos mercados: ${hx(H6.base)} || todos los datos (con los que se eligió, solo referencia): ${hx(H6.all)}`);
     const H7 = report.paperBHyp7;
     console.log(`[BACKTEST-B-HIPOTESIS] (vii) ancla que ignora cambios del mid ≤ ${Math.round(ANCHOR_TOL * 100)}¢, fuera de muestra desde ${H7.from.slice(0, 16).replace('T', ' ')} UTC (${H7.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 llenadas acá): ${hx(H7.hold)} | B como está en esos mercados: ${hx(H7.base)} || todos los datos (con los que se eligió, solo referencia): ${hx(H7.all)}`);
+    { const H8 = report.paperBHyp8, ox = x => `n=${x.n} WR=${x.wr} EV/acc=${x.ev} z=${x.z} P&L=$${x.pnl}`;
+      console.log(`[BACKTEST-B-HIPOTESIS] (viii) comprar el favorito del mercado a los 3 s de abrir (mid ≥ 0,55; ask 1 s después; $5), fuera de muestra desde ${H8.from.slice(0, 16).replace('T', ' ')} UTC (${H8.hold.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 acá): ${ox(H8.hold)} || antes de la muestra (hasta ${H8.sampleFrom.slice(0, 16).replace('T', ' ')} UTC, control): ${ox(H8.before)} | por precio del favorito: ${H8.byPrice.map(b => `${b.lo.toFixed(2)}-${b.hi.toFixed(2)} ${ox(b.s)}`).join(' | ')} | desde NEX ${ox(H8.nex)} || la muestra (16/12-18/12, con la que se eligió): ${ox(H8.sample)}`); }
     { const U = report.paperBUmbral, pt = e => Math.round(e * 100), ux = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl}`;
       console.log(`[BACKTEST-B-UMBRAL] ventaja mínima de B, fuera de muestra desde ${U.from.slice(0, 16).replace('T', ' ')} UTC (${U.markets} mercados; límite justo margen ${Math.round(bMargin * 100)}): ${U.rows.map(r => `${pt(r.e)} pts: ${hx(r.hold)}`).join(' | ')} || solo las llenadas con ventaja < ${pt(bCfg.e)} pts que se suman: ${U.extra.map(x => `${pt(x.e)} pts: ${ux(x.hold)}`).join(' | ')} || test (40 % más nuevo, ${U.testMarkets} mercados): ${U.rows.map(r => `${pt(r.e)} pts ${hx(r.test)}`).join(' | ')} || extra en test: ${U.extra.map(x => `${pt(x.e)} pts ${ux(x.test)}`).join(' | ')}`); }
     { const N = report.nex, nx = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl} (disparos ${x.fires})`;
