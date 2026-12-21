@@ -20,6 +20,12 @@
  * propios (onExtra); no entran al historial de BTC ni al "sin datos" que reconecta por silencio de BTC.
  *
  * Solo se usa con CHAINLINK_SOURCE=polybolt|both|dual (default rtds: este archivo no corre).
+ *
+ * Desde el 21/12/2026 ~17:02 UTC Polymarket exige la clave de Chainlink Data Streams para los precios de Chainlink
+ * (doc de PolyBolt, "Send Your Chainlink API Key"): va como `chainlink_api_key` en el frame `auth` y cada filtro nombra
+ * `"provider": "chainlink"`. La clave sale de CHAINLINK_API_KEY (el "Username" de las credenciales de Data Streams en
+ * app.chain.link) y nunca se escribe en el log. Sin la variable, se conecta como antes y el server responde
+ * chainlink_key_required (se avisa una vez qué falta).
  */
 'use strict';
 const WebSocket = require('ws');
@@ -28,6 +34,7 @@ const logger = new Logger('POLYBOLT');
 
 const URL_PB = process.env.POLYBOLT_URL || 'wss://ws-live-v2.polymarket.com/ws';
 const SYMBOL = 'btcusd';
+const PROVIDER = 'chainlink';
 const HISTORY_MS = 15 * 60 * 1000;
 const PING_MS = 30_000;
 const STALE_MS = 90_000;
@@ -40,8 +47,9 @@ const CHECK_MS = 1000;
 
 class PolyBoltClient {
   // getCreds: async () => ({ key, secret, passphrase }) | null
-  constructor({ getCreds, extraSymbols = [] }) {
+  constructor({ getCreds, extraSymbols = [], chainlinkKey = process.env.CHAINLINK_API_KEY }) {
     this.getCreds = getCreds;
+    this.chainlinkKey = chainlinkKey && String(chainlinkKey).trim() ? String(chainlinkKey).trim() : null;
     this.extraSymbols = [...new Set(extraSymbols.map(x => String(x).toLowerCase()))].filter(x => x && x !== SYMBOL);
     this.extraHist = Object.fromEntries(this.extraSymbols.map(x => [x, { spot: [], twap: [] }]));
     this._onExtra = null;
@@ -79,7 +87,9 @@ class PolyBoltClient {
     this.ws = ws;
     ws.on('open', () => {
       this._lastMsgAt = Date.now();
-      this._send({ op: 'auth', auth: { apiKey: creds.key, secret: creds.secret, passphrase: creds.passphrase } });
+      const auth = { op: 'auth', auth: { apiKey: creds.key, secret: creds.secret, passphrase: creds.passphrase } };
+      if (this.chainlinkKey) auth.chainlink_api_key = this.chainlinkKey;
+      this._send(auth);
       if (this._timer) clearInterval(this._timer);
       this._timer = setInterval(() => {
         if (this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
@@ -151,16 +161,16 @@ class PolyBoltClient {
         this._attempt = 0;
         logger.info('[POLYBOLT] ✅ Autenticado — suscribiendo price.crypto y price.crypto.twap (btcusd)');
         this._send({ op: 'subscribe', subscriptions: [
-          { channel: 'price.crypto', filter: { symbol: SYMBOL } },
-          { channel: 'price.crypto.twap', filter: { symbol: SYMBOL, window_seconds: 60 } },
+          { channel: 'price.crypto', filter: { symbol: SYMBOL, provider: PROVIDER } },
+          { channel: 'price.crypto.twap', filter: { symbol: SYMBOL, window_seconds: 60, provider: PROVIDER } },
         ] });
         // Otros símbolos en un frame aparte: si el server rechaza uno, la suscripción de BTC ya salió sola
         if (this.extraSymbols.length) {
           logger.info(`[POLYBOLT] Suscribiendo también ${this.extraSymbols.join(', ')} (solo registro, historial aparte)`);
           this._extraSentAt = Date.now();
           this._extraRid = this._send({ op: 'subscribe', subscriptions: this.extraSymbols.flatMap(x => [
-            { channel: 'price.crypto', filter: { symbol: x } },
-            { channel: 'price.crypto.twap', filter: { symbol: x, window_seconds: 60 } },
+            { channel: 'price.crypto', filter: { symbol: x, provider: PROVIDER } },
+            { channel: 'price.crypto.twap', filter: { symbol: x, window_seconds: 60, provider: PROVIDER } },
           ]) });
         }
       } else if (msg.op === 'subscribed') {
@@ -171,6 +181,10 @@ class PolyBoltClient {
         // El ack de error puede no traer rid: con símbolos extra se aclara que puede ser de ellos (BTC salió en otro frame)
         const extra = this._extraRid != null && String(msg.rid) === this._extraRid;
         const err = `${msg.code}${msg.channel ? ` (${msg.channel})` : ''}`;
+        if (msg.code === 'chainlink_key_required' && !this._keyHint) {
+          this._keyHint = true;
+          logger.warn(`[POLYBOLT] ${this.chainlinkKey ? 'el server rechazó la clave de Chainlink (CHAINLINK_API_KEY): revisar que sea el Username de Data Streams' : 'falta CHAINLINK_API_KEY (Username de las credenciales de Data Streams en app.chain.link): sin ella no hay precios de Chainlink'}`);
+        }
         if (extra) {
           logger.warn(`[POLYBOLT] El server rechazó la suscripción de ${this.extraSymbols.join(', ')}: ${err} — BTC sigue igual`);
         } else {

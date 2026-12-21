@@ -38,6 +38,12 @@ assert.strictEqual(A.MK.fills, 1);
 // cruce: alguien compra Sí a $0.80 → del lado No es 0.20 < oferta No $0.25: llena No → par
 mk.onTrade(m, { tokenId: 'Y', price: 0.80, size: 10, side: 'BUY' });
 assert.strictEqual(A.MK.fills, 2); assert.strictEqual(A.MK.pairs, 1);
+// sin Chainlink un segundo y vuelve: no puede volver a llenar los lados ya llenados
+mk.onSample(m, { T: 90, p: 0.70, src: 0, yesAsk: 0.66, noAsk: 0.36 });
+mk.onSample(m, { T: 89, p: 0.70, src: 1, yesAsk: 0.66, noAsk: 0.36 });
+mk.onTrade(m, { tokenId: 'Y', price: 0.50, size: 10, side: 'SELL' });
+mk.onTrade(m, { tokenId: 'N', price: 0.10, size: 10, side: 'SELL' });
+assert.strictEqual(A.MK.fills, 2, 'una llenada por lado y mercado aunque se corte el modelo');
 // persistencia de lo pendiente
 const again = new PaperMaker({ logger, env: { DATA_DIR: dir } });
 assert.strictEqual(again.pending.get('G1').fills.length, 4);

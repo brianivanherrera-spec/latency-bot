@@ -16,6 +16,9 @@
  * Un trade justo al precio de la oferta no cuenta (podíamos estar atrás en la fila); se anota aparte ("tocó").
  * Resultado: el ganador oficial (Gamma), como B. Si se llenan los dos lados del mismo mercado, el par paga $1 seguro.
  * Para adoptarla: ≥ 30 llenadas, z ≥ 2 y OK del usuario.
+ * 21/12 ~14:40 ARG: arreglo. Si faltaba Chainlink un segundo, la oferta se borraba con su marca de "lado ya llenado"
+ * y al volver se ofrecía de nuevo: hubo mercados con dos llenadas por lado. Ahora la marca vive aparte (filled) y
+ * dura todo el mercado. El balance arranca de cero en paper-mk-v2.json (el de antes queda en paper-mk.json).
  */
 'use strict';
 const fs = require('fs');
@@ -37,7 +40,8 @@ class PaperMaker {
     this.label = label;
     this.now = now;
     this.stake = parseFloat(env.PAPER_MK_STAKE || '5');
-    this.file = file || path.join(env.DATA_DIR || '/data', 'paper-mk.json');
+    this.file = file || path.join(env.DATA_DIR || '/data', 'paper-mk-v2.json');
+    this.filled = new Map();  // `${gammaId}:${id}` → Set de lados ya llenados (dura todo el mercado)
     this.quotes = new Map();  // `${gammaId}:${id}` → { UP: precio | null, DOWN: precio | null }
     this.pending = new Map(); // gammaId → { end, fills: [{ id, side, price, size, t, p, ask, lab }] }
     this.state = this._load();
@@ -70,7 +74,9 @@ class PaperMaker {
       const key = `${m.gammaId}:${v.id}`;
       const inWin = s.T != null && s.T <= v.tMax && s.T >= v.tMin;
       if (!inWin || s.p == null || s.src !== 1) { this.quotes.delete(key); continue; }
-      const q = this.quotes.get(key) || { UP: null, DOWN: null, done: { UP: false, DOWN: false } };
+      if (!this.filled.has(key)) this.filled.set(key, new Set());
+      const done = this.filled.get(key);
+      const q = this.quotes.get(key) || { UP: null, DOWN: null, done: { UP: done.has('UP'), DOWN: done.has('DOWN') } };
       if (!this.quotes.has(key)) { this.quotes.set(key, q); this.state.acc[v.id].markets++; }
       for (const [side, fair, ask] of [['UP', s.p, s.yesAsk], ['DOWN', 1 - s.p, s.noAsk]]) {
         if (q.done[side]) { q[side] = null; continue; }
@@ -107,6 +113,9 @@ class PaperMaker {
 
   _fill(v, m, q, side, price) {
     q.done[side] = true; q[side] = null;
+    const fk = `${m.gammaId}:${v.id}`;
+    if (!this.filled.has(fk)) this.filled.set(fk, new Set());
+    this.filled.get(fk).add(side);
     const size = Math.floor((this.stake / price) * 100) / 100;
     const A = this.state.acc[v.id];
     A.fills++;
@@ -124,6 +133,8 @@ class PaperMaker {
   // Resultado oficial (como B)
   onResolved(gammaId, winner) {
     for (const k of [...this.quotes.keys()]) if (k.startsWith(`${gammaId}:`)) this.quotes.delete(k);
+    for (const k of [...this.filled.keys()]) if (k.startsWith(`${gammaId}:`)) this.filled.delete(k);
+    if (this.filled.size > 200) this.filled = new Map([...this.filled].slice(-100));
     const rec = this.pending.get(gammaId);
     if (!rec) { this._expire(); return; }
     this.pending.delete(gammaId);
