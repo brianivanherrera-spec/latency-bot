@@ -48,7 +48,7 @@ const pc = (ts, asset, hash, bid, ask) => ({ event_type: 'price_change', market:
   eq(new MsHist().q(0.5), null, 'sin muestras');
 
   // ─── Suscripción: sigue los tokens de la principal ─────────────────────────────────────────────
-  const p = new WsProbe({ WebSocketImpl: FakeWS, now, maxCloses: 3 });
+  const p = new WsProbe({ url: 'wss://ws-subscriptions-clob.polymarket.com/ws/market', level: null, WebSocketImpl: FakeWS, now, maxCloses: 3 });
   p.attach(main);
   ok(main._mirror === p, 'se engancha en la principal');
   eq(sockets.length, 1, 'abre una conexión con los tokens de la principal');
@@ -199,7 +199,7 @@ const pc = (ts, asset, hash, bid, ask) => ({ event_type: 'price_change', market:
   eq(sockets.length, nSock, 'apagada: no vuelve a conectar');
 
   // ─── Mercado nuevo y mercado cerrado ───────────────────────────────────────────────────────────
-  const q = new WsProbe({ WebSocketImpl: FakeWS, now });
+  const q = new WsProbe({ url: 'wss://ws-subscriptions-clob.polymarket.com/ws/market', level: null, WebSocketImpl: FakeWS, now });
   q.attach({ ...main, _mirror: null, setMirror(m) { this._mirror = m; } });
   const a1 = sockets[sockets.length - 1]; a1.open();
   q._pend.set('x', { side: 1, at: clock });
@@ -216,7 +216,7 @@ const pc = (ts, asset, hash, bid, ask) => ({ event_type: 'price_change', market:
   q.stop();
 
   // Cerrar un socket que todavía conecta no tira 'error' sin manejar
-  const z = new WsProbe({ WebSocketImpl: FakeWS, now });
+  const z = new WsProbe({ url: 'wss://ws-subscriptions-clob.polymarket.com/ws/market', level: null, WebSocketImpl: FakeWS, now });
   z.mainSubscribe('A', 'B', clock + 300000);
   const zs = sockets[sockets.length - 1];
   z.mainSubscribe('C', 'D', clock + 300000);
@@ -259,7 +259,7 @@ const pc = (ts, asset, hash, bid, ask) => ({ event_type: 'price_change', market:
   // freshness() de la segunda: dato más fresco del segundo en curso o del anterior
   clock = 1_800_000_100_000;
   const main3 = { ...main, _socketTokensKey: 'A|B', _yesTokenId: 'A', _noTokenId: 'B', _handshakeAt: clock, _mirror: null };
-  const pf = new WsProbe({ WebSocketImpl: FakeWS, now, maxCloses: 3 });
+  const pf = new WsProbe({ url: 'wss://ws-subscriptions-clob.polymarket.com/ws/market', level: null, WebSocketImpl: FakeWS, now, maxCloses: 3 });
   pf.attach(main3);
   eq(pf.freshness(), { live: false }, 'sin conexión: no está al día');
   const sf = sockets[sockets.length - 1];

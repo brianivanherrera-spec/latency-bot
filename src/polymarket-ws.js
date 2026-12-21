@@ -1096,6 +1096,10 @@ class PolymarketWS {
       const size  = parseFloat(msg.size || msg.amount || 0);
       const tokenId = msg.asset_id;
       this._markData(tokenId);
+      // Cada trade al registro del mercado (shadow: flujo de compras/ventas del que toma, 21/12); solo medición
+      if (typeof this.onTrade === 'function' && tokenId && price > 0 && size > 0) {
+        try { this.onTrade({ tokenId, price, size, side: msg.side || null, ts: Number(msg.timestamp) > 1e12 ? Number(msg.timestamp) : Date.now() }); } catch (_) {}
+      }
 
       if (!isNaN(price) && price > 0 && tokenId) {
         // Actualizar precio con el último trade ejecutado

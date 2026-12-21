@@ -58,3 +58,18 @@ local de ese token (mientras tanto usa el top que manda el server), pide el libr
 `subscribe` en el mismo socket y, si no llega en 3 s, reconecta. Libro con el mismo epoch y seq menor = viejo, se
 ignora. Resumen por hora en `[SEQ] desde ...`. `WS_SEQ=off` lo apaga. No se pudo probar contra el sandbox de NEX
 (pide alta de IP); se verifica en producción con las líneas `[SEQ]`.
+
+**21/12/2026 — WS: flujo de trades, profundidad y segunda conexión en prueba (pedido del usuario; solo medición, no
+toca ninguna decisión):**
+- SHADOW-JSON suma `flow` (`flow_cols`: t, n, yes_buy_usd, yes_sell_usd, no_buy_usd, no_sell_usd): por tramo de 30 s,
+  cuántos trades y cuántos dólares compró/vendió el que toma en Sí y en No (mensajes `last_trade_price` del WS
+  principal, `side` desde el que toma). Cada foto de 30 s de `path` suma `book_imb` y `book_imb5` (profundidad del
+  bid de Sí contra la del No, la misma que ya se muestreaba por segundo). Para que el backtest pruebe si el flujo
+  o la profundidad predicen el ganador más allá del precio.
+- La segunda conexión (ws-probe) va por defecto a **/beta/ws/market con `level: 3`** (`WS_PROBE_URL`,
+  `WS_PROBE_LEVEL`, `WS_PROBE_LEVEL=off`). En prueba no le avisa nada a la principal (`freshness`, `onStaleTop` y
+  `staleVs` no opinan: la principal no se reconecta por atraso mirando a la segunda mientras dure la prueba). Si tres
+  conexiones seguidas no reciben datos o el server responde INVALID, vuelve sola a /ws/market sin level. En las dos
+  conexiones, la primera vez que aparece cada forma de mensaje: `[WS-DUAL] formato WS1|WS2: tipo campos [...] |
+  ejemplo ...` (hasta 40 por conexión). El `[WS-DUAL]` de cada minuto compara retraso y orden de llegada como antes.
+

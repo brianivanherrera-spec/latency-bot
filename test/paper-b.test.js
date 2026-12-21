@@ -305,7 +305,7 @@ const sample = (T, p, yesAsk = 0.45, yesBid = 0.44, noAsk = 0.56) => ({ T, yesBi
   assert.strictEqual(trendTxt(nc), 'sin dato');
   // 18) Segunda conexión al WS (solo registro): su ask al decidir y a +delay en la línea REST, sin tocar el fill
   const { WsProbe } = require('../src/ws-probe');
-  const probe = new WsProbe({ WebSocketImpl: class {} });
+  const probe = new WsProbe({ url: 'wss://ws-subscriptions-clob.polymarket.com/ws/market', level: null, WebSocketImpl: class {} });
   probe.live = true; probe.tokens = ['Y', 'N'];
   probe._top.set('Y', { bestBid: 0.44, bestAsk: 0.47, updatedAt: Date.now(), topTs: null });
   const lines = [];

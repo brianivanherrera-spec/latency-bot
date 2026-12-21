@@ -940,6 +940,8 @@ async function main() {
   const shadow = process.env.SHADOW_MODE === 'false' ? null : new Shadow({ fairValue, polyWs, rtds: clRTDS });
   if (shadow) {
     shadowRef = shadow; shadow.setSignalFn(() => signal.snapshot()); shadow.start();
+    // Flujo de trades por mercado (21/12, solo registro en SHADOW-JSON flow)
+    polyWs.onTrade = (tr) => shadow.recordTrade(tr);
     // Mercados cerrados que esperaban a Gamma al reiniciar: se retoman, y se guardan al apagar
     shadow.restorePending();
     shutdownHooks.push(async () => { const n = shadow.savePending(); if (n) logger.info(`[SHUTDOWN] shadow: ${n} mercado(s) esperando a Gamma guardados`); });

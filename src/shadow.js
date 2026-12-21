@@ -171,8 +171,23 @@ class Shadow {
       rows: [], first: {}, firstConf: {}, firstAgree: {}, firstWindow: null, maxEdge: { UP: null, DOWN: null }, path: {}, px5: {},
       signals: { UP: 0, DOWN: 0 }, firstSignal: { UP: null, DOWN: null }, trades: [],
       secSig: 0, secPass: 0, anchor: null, firstAnchored: null, gateCmp: { both: 0, onlyActual: 0, onlyAnchored: 0, neither: 0 },
+      flow: {},
       sigmaSum: 0, sigmaN: 0, sigmaShortSum: 0, sigmaShortN: 0, sigmaLongSum: 0, sigmaLongN: 0, closed: false, srcCount: [0, 0],
     };
+  }
+
+  // Cada trade del WS de mercado (polymarket-ws onTrade, 21/12): por tramo de 30 s, cuántos y cuántos dólares compró
+  // y vendió el que toma, en Sí y en No. Solo registro (SHADOW-JSON flow); no entra a ninguna decisión
+  recordTrade({ tokenId, price, size, side, ts }) {
+    const m = this.cur;
+    if (!m || m.closed || ts < m.startTs || ts > m.endTs) return;
+    const yes = tokenId === m.yesTokenId;
+    if (!yes && tokenId !== m.noTokenId) return;
+    const b = Math.min(270, Math.floor((ts - m.startTs) / 30000) * 30);
+    const r = m.flow[b] || (m.flow[b] = [b, 0, 0, 0, 0, 0]);
+    const usd = price * size, buy = String(side).toUpperCase() === 'BUY';
+    r[1]++;
+    r[(yes ? 2 : 4) + (buy ? 0 : 1)] += usd;
   }
 
   // Cada vez que el bot genera una señal (antes de filtros)
@@ -363,7 +378,8 @@ class Shadow {
     if (!m.path[bucket] && S) {
       // btc_move_pct solo si el strike es de Binance (el TWAP de Chainlink está en otra escala: USD vs USDT)
       const move = K && String(m.strikeSource).startsWith('binance') ? rnd((S / K - 1) * 100, 4) : null;
-      m.path[bucket] = { t, btc: rnd(S, 2), cl: CL != null ? rnd(CL, 2) : null, btc_move_pct: move, p_up: rnd(p, 4), yes_bid: yesBid, yes_ask: yesAsk, no_bid: noBid, no_ask: noAsk };
+      m.path[bucket] = { t, btc: rnd(S, 2), cl: CL != null ? rnd(CL, 2) : null, btc_move_pct: move, p_up: rnd(p, 4), yes_bid: yesBid, yes_ask: yesAsk, no_bid: noBid, no_ask: noAsk,
+        book_imb: imb, book_imb5: dep?.imb5 ?? null };
     }
     // Precios cada 5 s para graficar (16/12): Binance (btc) y Chainlink (cl), el que decide el mercado
     const b5 = Math.floor(t / 5) * 5;
@@ -513,6 +529,8 @@ class Shadow {
       path: Object.keys(m.path).map(Number).sort((a, b) => a - b).map(k => m.path[k]),
       px5_cols: ['t', 'btc', 'cl'],
       px5: Object.keys(m.px5 || {}).map(Number).sort((a, b) => a - b).map(k => m.px5[k]),
+      flow_cols: ['t', 'n', 'yes_buy_usd', 'yes_sell_usd', 'no_buy_usd', 'no_sell_usd'],
+      flow: Object.keys(m.flow || {}).map(Number).sort((a, b) => a - b).map(k => m.flow[k].map((v, i) => (i < 2 ? v : rnd(v, 2)))),
       model: {
         decision_edge: DECISION_EDGE,
         min_conf: MIN_CONF,

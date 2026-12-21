@@ -31,6 +31,13 @@
  *
  * WS_PROBE=off la apaga. Se apaga sola si el servidor la corta más de WS_PROBE_MAX_CLOSES (20) veces
  * en una hora (los reconectes por mercado nuevo no cuentan).
+ *
+ * Prueba del 21/12 (pedido del usuario): por defecto la segunda va al canal /beta/ws/market con "level": 3
+ * (WS_PROBE_URL y WS_PROBE_LEVEL la cambian; WS_PROBE_LEVEL=off no lo manda). Mientras esté en prueba (otra ruta
+ * u otro nivel que la principal) no le avisa nada a la principal (freshness, onStaleTop y staleVs no opinan), así
+ * un formato distinto no la hace reconectar. Si tres conexiones seguidas no reciben ningún dato, vuelve sola a
+ * /ws/market sin nivel. En las dos conexiones, la primera vez que aparece cada forma de mensaje (tipo + campos)
+ * queda una línea "[WS-DUAL] formato WS1|WS2" con un ejemplo, para ver qué trae cada canal.
  */
 'use strict';
 const WebSocket = require('ws');
@@ -39,6 +46,9 @@ const loopMonitor = require('./loop-monitor');
 
 const logger = new Logger('WS-DUAL');
 const WS_URL = 'wss://ws-subscriptions-clob.polymarket.com/ws/market';
+const PROBE_URL = process.env.WS_PROBE_URL || 'wss://ws-subscriptions-clob.polymarket.com/beta/ws/market';
+const PROBE_LEVEL = process.env.WS_PROBE_LEVEL === 'off' ? null : (parseInt(process.env.WS_PROBE_LEVEL || '3', 10) || null);
+const FORMAT_MAX = 40; // formas de mensaje distintas que se anotan por conexión
 const num = (v, d) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : d);
 const PING_MS = 10_000;
 const SETTLE_MS = 2000;
@@ -72,9 +82,11 @@ const samePx = (a, b) => (a == null && b == null) || (a != null && b != null && 
 const px = v => (v == null ? '—' : `$${Number(v).toFixed(v < 0.01 || v > 0.99 ? 3 : 2)}`);
 
 class WsProbe {
-  constructor({ url = WS_URL, WebSocketImpl = WebSocket, now = () => Date.now(), graceMs = num(process.env.WS_PROBE_GRACE_MS, 10000),
+  constructor({ url = PROBE_URL, level = PROBE_LEVEL, WebSocketImpl = WebSocket, now = () => Date.now(), graceMs = num(process.env.WS_PROBE_GRACE_MS, 10000),
     maxCloses = num(process.env.WS_PROBE_MAX_CLOSES, 20), tieMs = 1, reportMs = 60000 } = {}) {
-    Object.assign(this, { url, WS: WebSocketImpl, now, graceMs, maxCloses, tieMs, reportMs });
+    Object.assign(this, { url, level, WS: WebSocketImpl, now, graceMs, maxCloses, tieMs, reportMs });
+    this._formats = [new Set(), new Set()]; // formas de mensaje ya anotadas (WS1, WS2)
+    this._noDataConnects = 0;               // conexiones seguidas que cerraron sin ningún dato
     this.ws = null;
     this.live = false;          // abierta y con handshake de los tokens actuales
     this.tokens = null; this.key = null; this.endTs = null;
@@ -94,8 +106,36 @@ class WsProbe {
     this._reset();
   }
 
+  // En prueba: otra ruta u otro nivel que la principal. Entonces no le avisa nada a la principal
+  get experimental() { return this.url !== WS_URL || this.level != null; }
+
   describe() {
-    return `segunda conexión al WS de mercado de Polymarket, solo de medición: sigue los tokens de la principal y no entra a ninguna decisión; [WS-DUAL] cada minuto; se apaga sola con más de ${this.maxCloses} cortes en una hora (WS_PROBE=off la apaga)`;
+    const where = `${this.url.replace(/^wss:\/\/[^/]+/, '')}${this.level != null ? ` con level ${this.level}` : ''}`;
+    return `segunda conexión al WS de mercado de Polymarket, solo de medición (${where}${this.experimental ? '; en prueba: no le avisa nada a la principal' : ''}): sigue los tokens de la principal y no entra a ninguna decisión; [WS-DUAL] cada minuto; se apaga sola con más de ${this.maxCloses} cortes en una hora (WS_PROBE=off la apaga)`;
+  }
+
+  // Primera vez que aparece cada forma de mensaje en cada conexión: tipo + campos (y los de cada cambio de precio)
+  _noteFormat(side, e, type) {
+    const seen = this._formats[side - 1];
+    if (seen.size >= FORMAT_MAX) return;
+    const keys = Object.keys(e).sort().join(',');
+    const sub = Array.isArray(e.price_changes) && e.price_changes[0] && typeof e.price_changes[0] === 'object'
+      ? ` price_changes[${Object.keys(e.price_changes[0]).sort().join(',')}]` : '';
+    const lv = (arr) => (Array.isArray(arr) && arr[0] && typeof arr[0] === 'object' ? `[${Object.keys(arr[0]).sort().join(',')}]` : '');
+    const sig = `${type || '?'}|${keys}${sub}|${lv(e.bids)}${lv(e.asks)}`;
+    if (seen.has(sig)) return;
+    seen.add(sig);
+    let ex = '';
+    try { ex = JSON.stringify(e); } catch (_) {}
+    if (ex.length > 700) ex = `${ex.slice(0, 700)}…`;
+    logger.info(`[WS-DUAL] formato WS${side}${side === 2 ? ` (${this.url.replace(/^wss:\/\/[^/]+/, '')}${this.level != null ? `, level ${this.level}` : ''})` : ''}: ${type || 'sin tipo'} campos [${keys}]${sub} | ejemplo ${ex}`);
+  }
+
+  // Vuelta a la ruta y el nivel de la principal (la prueba no trajo datos)
+  _fallback(why) {
+    if (!this.experimental) return;
+    logger.warn(`[WS-DUAL] ${why}: la segunda vuelve a /ws/market sin level`);
+    this.url = WS_URL; this.level = null; this._noDataConnects = 0;
   }
 
   _reset() {
@@ -168,6 +208,7 @@ class WsProbe {
   // anterior, ms) } | { live: false } | null (error). No cambia nada de ninguna conexión
   freshness() {
     try {
+      if (this.experimental) return null; // en prueba no opina sobre la principal
       if (this.stopped || !this.live || !this._gotBook) return { live: false };
       const now = this.now();
       const prev = Math.floor(now / 1000) - 1;
@@ -208,7 +249,7 @@ class WsProbe {
   // más nuevo que el de la principal? → { ask, age, mainAge } o null. Lo usan A y B (STALE_GUARD); nunca tira
   staleVs(tokenId, mainAsk, mainAge, tol = 0.02, ms = 1000) {
     try {
-      if (this.stopped || !this.live || mainAsk == null || mainAge == null) return null;
+      if (this.experimental || this.stopped || !this.live || mainAsk == null || mainAge == null) return null;
       const r = this._top.get(tokenId);
       if (!r || r.bestAsk == null) return null;
       const age = this.now() - r.updatedAt;
@@ -282,7 +323,9 @@ class WsProbe {
     const tokens = this.tokens;
     ws.on('open', () => this._safe(() => {
       if (this.ws !== ws) return;
-      try { ws.send(JSON.stringify({ assets_ids: tokens, type: 'market', custom_feature_enabled: true })); } catch (_) {
+      const sub = { assets_ids: tokens, type: 'market', custom_feature_enabled: true };
+      if (this.level != null) sub.level = this.level;
+      try { ws.send(JSON.stringify(sub)); } catch (_) {
         try { ws.terminate(); } catch (_) {} // el 'close' que sigue reprograma la conexión
         return;
       }
@@ -323,6 +366,10 @@ class WsProbe {
     this.ws = null; this.live = false; this._gotBook = false;
     clearInterval(this._ping); this._ping = null;
     const ended = this.endTs && now >= this.endTs; // mercado cerrado: espera el subscribe del próximo
+    if (this.experimental) {
+      if (this._lastData > this._handshakeAt) this._noDataConnects = 0;
+      else if (++this._noDataConnects >= 3) this._fallback(`3 conexiones seguidas sin datos (último code=${code}${reason ? ` ${reason.slice(0, 60)}` : ''})`);
+    }
     if (!ended) {
       this.m.cuts2.push(code);
       this._cutAt = now;
@@ -347,6 +394,7 @@ class WsProbe {
   _onRaw(raw, at) {
     if (raw.startsWith('INVALID')) {
       if (this._invalidLogged++ < 5) logger.warn(`[WS-DUAL] el server respondió "${raw.slice(0, 60)}" a la segunda conexión — reconectando`);
+      if (this.experimental) this._fallback(`el server respondió "${raw.slice(0, 40)}"`);
       if (!this._countClose(this.now())) this._reconnect();
       return;
     }
@@ -362,6 +410,7 @@ class WsProbe {
   _observe(side, e, at, both) {
     if (!e || typeof e !== 'object') return;
     const type = e.event_type || e.type || '';
+    this._noteFormat(side, e, type);
     const ts = Number(e.timestamp);
     if (ts > 1e12) (side === 1 ? this.m.lag1 : this.m.lag2).add(at - ts);
     if (side === 2 && ts > 1e12 && type !== 'book') this._noteLag2(at, at - ts);
@@ -473,7 +522,7 @@ class WsProbe {
       }
       // Top viejo en la principal (bitácora 16/10 ~09:30 ARG): desde los 3 s de racha le avisa a la principal, que reconecta
       // si su dato del servidor es ≥ WS_STALE_TOP_RECONNECT_MS más viejo que el de esta (polymarket-ws.js, onStaleTop)
-      if (this._diffRun[i] >= 3 && a.topTs != null && b.topTs != null && typeof this.main.onStaleTop === 'function') {
+      if (!this.experimental && this._diffRun[i] >= 3 && a.topTs != null && b.topTs != null && typeof this.main.onStaleTop === 'function') {
         try {
           this.main.onStaleTop({ side: i === 0 ? 'Sí' : 'No', main: `${px(a.bestBid)}/${px(a.bestAsk)}`, peer: `${px(b.bestBid)}/${px(b.bestAsk)}`,
             mainAge: now - a.topTs, peerAge: now - b.topTs, gap: b.topTs - a.topTs }, now);
