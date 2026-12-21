@@ -145,6 +145,7 @@ class Shadow {
   setPaperB(pb) { this.paperB = pb || null; }
   setBFilters(bf) { this.bFilters = bf || null; }
   // Observadores con otra regla (O1, O3: src/paper-b-variants.js): misma interfaz que B, cuentas aparte
+  setMaker(mk) { this.maker = mk || null; }
   addPaperVariant(pv) { if (pv) (this.paperVariants = this.paperVariants || []).push(pv); }
   // Paper CAL (src/paper-cal.js): cuenta de paper de la señal de calibración; recibe cada muestra y el ganador oficial
   setPaperCal(pc) { this.paperCal = pc || null; }
@@ -188,6 +189,7 @@ class Shadow {
     const usd = price * size, buy = String(side).toUpperCase() === 'BUY';
     r[1]++;
     r[(yes ? 2 : 4) + (buy ? 0 : 1)] += usd;
+    if (this.maker) { try { this.maker.onTrade(m, { tokenId, price, size, side, ts }); } catch (e) { this.stats.errors++; } }
   }
 
   // Cada vez que el bot genera una señal (antes de filtros)
@@ -357,6 +359,9 @@ class Shadow {
     if (this.paperCal) {
       try { this.paperCal.onSample(m, { T, yesBid, yesAsk, noAsk, p }); } catch (e) { this.stats.errors++; }
     }
+    if (this.maker) {
+      try { this.maker.onSample(m, { T, p, src: F?.src ?? null, yesAsk, noAsk }); } catch (e) { this.stats.errors++; }
+    }
     if (this.bFilters) {
       try { this.bFilters.onSample(m, { T, yesBid, yesAsk, p, sigma }); } catch (e) { this.stats.errors++; }
     }
@@ -492,6 +497,7 @@ class Shadow {
     if (this.paperB) { try { this.paperB.onResolved(m.gammaId, winner, source); } catch (e) { this.stats.errors++; } }
     for (const pv of this.paperVariants || []) { try { pv.onResolved(m.gammaId, winner, source); } catch (e) { this.stats.errors++; } }
     if (this.paperCal) { try { this.paperCal.onResolved(m.gammaId, winner, source); } catch (e) { this.stats.errors++; } }
+    if (this.maker) { try { this.maker.onResolved(m.gammaId, winner, source); } catch (e) { this.stats.errors++; } }
     if (this.bFilters) { try { this.bFilters.onResolved(m.gammaId, winner, source); } catch (e) { this.stats.errors++; } }
     this._write(m, winner, source);
   }

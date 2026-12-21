@@ -942,6 +942,17 @@ async function main() {
     shadowRef = shadow; shadow.setSignalFn(() => signal.snapshot()); shadow.start();
     // Flujo de trades por mercado (21/12, solo registro en SHADOW-JSON flow)
     polyWs.onTrade = (tr) => shadow.recordTrade(tr);
+    // Observador MK, maker (21/12, solo paper; src/paper-maker.js). PAPER_MK=off lo apaga
+    if (process.env.PAPER_MK !== 'off') {
+      try {
+        const { PaperMaker } = require('./paper-maker');
+        const mk = new PaperMaker({ logger, label: m => marketLabel(m?.question) });
+        shadow.setMaker(mk);
+        logger.info(`[PAPER-MK] ✅ ${mk.describe()}`);
+        logger.info(mk.summary());
+        const h = setInterval(() => logger.info(mk.summary()), 60 * 60000); h.unref?.();
+      } catch (e) { logger.warn(`[PAPER-MK] no arrancó: ${e.message}`); }
+    }
     // Mercados cerrados que esperaban a Gamma al reiniciar: se retoman, y se guardan al apagar
     shadow.restorePending();
     shutdownHooks.push(async () => { const n = shadow.savePending(); if (n) logger.info(`[SHUTDOWN] shadow: ${n} mercado(s) esperando a Gamma guardados`); });

@@ -80,3 +80,30 @@ Evidencia de OFd al registrarla (umbral elegido mirando estos datos, así que **
 vivo quedó en ~0; con precios de 82-88¢ una pérdida borra ~9 ganadas, así que hace falta muestra.
 
 **Criterio:** ≥ 30 llenadas, z ≥ 2 con el REST y OK del usuario. Revisión con el resto de los observadores.
+
+## MK — maker (desde el 21/12, pedido del usuario)
+
+Después del pase a NEX (14/12) poner y cancelar órdenes tarda milisegundos (p99 6,8 ms y 3,9 ms) y al que toma lo hacen
+esperar 100 ms: los market makers sacan sus órdenes antes de que alguien les tome un precio viejo, que era la ventaja de
+B. MK prueba el otro lado (`src/paper-maker.js`): dejar una oferta de compra quieta abajo del precio justo y esperar que
+alguien nos venda. Solo paper, no toca ninguna cuenta; `PAPER_MK=off` lo apaga. Estado en `/data/paper-mk.json`;
+líneas `[PAPER-MK]` (llenada, WIN/LOSS, Balance cada hora).
+
+- **MK**: entre 120 y 30 s restantes (la ventana de B), oferta en los dos lados a precio justo − 5 pts.
+- **MKa**: entre 270 y 30 s restantes, igual.
+
+Precio justo = el modelo del bot (Chainlink, con el promedio de cierre), solo con fuente Chainlink. Cada segundo la oferta
+se repone a floor(justo − 5 pts) al centavo, entre $0,05 y $0,95, y como máximo ask − 1¢ (nunca toma). Una llenada por
+lado y mercado, $5, sin comisión (el maker no paga). **Llenado conservador:** solo si un trade del WS atraviesa la
+oferta mientras está puesta (en el token propio, el que toma vende por debajo de la oferta; o en el otro, compra por
+arriba de 1 − oferta). Un trade justo al precio no cuenta, porque podíamos estar atrás en la fila; se anota como "tocó".
+Si se llenan los dos lados del mismo mercado (par), cobra $1 seguro. Resultado: el ganador oficial, como B.
+La oferta se repone una vez por segundo, más lento que un maker real, así que si BTC salta en el medio la oferta vieja
+puede quedar y llenarse en contra: eso es selección adversa real y cuenta.
+
+**Criterio:** ≥ 30 llenadas, z ≥ 2 y OK del usuario. Se juzga desde el 21/12.
+
+Análisis del mismo día (promedio de cierre): el modelo del bot ya usa el promedio de 60 s del cierre (con la parte ya
+transcurrida). Contra el ask, a 30 s del cierre no hay ventaja (EV −2,6 a +4,8¢ según el umbral, sin significación y con
+signo distinto en cada mitad de la muestra), y a 60 s con ≥ 8 pts la primera mitad da +11¢ y la segunda −2,4¢. No se
+registra ninguna regla nueva.
