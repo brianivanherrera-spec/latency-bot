@@ -7,6 +7,8 @@
  *   OF   a los 3 s de abrir, si el mid del Sí en el libro REST está a ≥ 5¢ de 0,50, compra el lado favorito
  *   OFb  lo mismo a los 30 s, solo si Chainlink va ≥ $40 a favor del favorito (vs el strike)
  *   OFc  a los 3 s, solo si Chainlink ya va ≥ $10 a favor del favorito
+ *   OFd  a los 30 s, solo si Chainlink va ≥ $80 a favor del favorito (agregada el 21/12, pedido del usuario; se juzga
+ *        solo desde ese día: el umbral salió de mirar 14/12-21/12, ver docs/ops/OBSERVADORES-O1-O3.md)
  * Ejecución: límite = ask REST al decidir + 2¢; a +200 ms se vuelve a pedir el libro REST y llena si alcanza para $5
  * hasta el límite (precio = promedio de los niveles tomados). Comisión taker TAKER_FEE_RATE·p·(1−p).
  * Resultado: el TWAP de Chainlink (RTDS) de apertura y cierre, la misma fuente que usa Polymarket.
@@ -25,6 +27,7 @@ const VARIANTS = [
   { id: 'OF', t: 3, minGap: null, label: 'a los 3 s' },
   { id: 'OFb', t: 30, minGap: 40, label: 'a los 30 s con Chainlink ≥ $40 a favor' },
   { id: 'OFc', t: 3, minGap: 10, label: 'a los 3 s con Chainlink ≥ $10 a favor' },
+  { id: 'OFd', t: 30, minGap: 80, label: 'a los 30 s con Chainlink ≥ $80 a favor' },
 ];
 
 const PENDING_MAX_MS = 30 * 60000; // mercado de 5 min + TWAP de cierre: de sobra
@@ -55,7 +58,11 @@ class PaperOpenFav {
     try {
       const s = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       const b = blank();
-      for (const k of Object.keys(b)) Object.assign(b[k], s.acc?.[k] || {});
+      const now = new Date().toISOString();
+      for (const k of Object.keys(b)) {
+        if (s.acc?.[k]) Object.assign(b[k], s.acc[k]);
+        else if (s.acc) b[k].since = now; // variante nueva: su balance cuenta desde que se agregó
+      }
       for (const [start, list] of Array.isArray(s.pending) ? s.pending : []) {
         const st = Number(start);
         if (!Number.isFinite(st) || !Array.isArray(list)) continue;
@@ -161,7 +168,7 @@ class PaperOpenFav {
       const A = this.state.acc[v.id], n = A.w + A.l;
       const mu = n ? A.sumPs / n : null, sd = n > 1 ? Math.sqrt(Math.max(0, (A.sumPs2 - n * mu * mu) / (n - 1))) : null;
       const z = sd ? +(mu / (sd / Math.sqrt(n))).toFixed(2) : null;
-      return `${v.id} (${v.label}): ${usd(A.pnl)} (${A.w}-${A.l}${n ? `, ${Math.round(A.w / n * 100)} %` : ''}) | intentos ${A.tries}, llenadas ${A.fills}, sin fill ${A.noFill}, sin REST ${A.noRest}${mu != null ? ` | EV/acc ${mu >= 0 ? '+' : ''}${(mu * 100).toFixed(1)}¢ z ${z ?? 'n/a'}` : ''}`;
+      return `${v.id} (${v.label}${A.since ? `, desde ${A.since.slice(0, 16).replace('T', ' ')} UTC` : ''}): ${usd(A.pnl)} (${A.w}-${A.l}${n ? `, ${Math.round(A.w / n * 100)} %` : ''}) | intentos ${A.tries}, llenadas ${A.fills}, sin fill ${A.noFill}, sin REST ${A.noRest}${mu != null ? ` | EV/acc ${mu >= 0 ? '+' : ''}${(mu * 100).toFixed(1)}¢ z ${z ?? 'n/a'}` : ''}`;
     };
     return `[PAPER-OF] Balance desde ${this.state.since.slice(0, 16).replace('T', ' ')} UTC: ${VARIANTS.map(part).join(' || ')}`;
   }

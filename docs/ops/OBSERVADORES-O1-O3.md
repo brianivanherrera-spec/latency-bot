@@ -64,6 +64,8 @@ de los primeros segundos se llenan de verdad (el backtest supone el ask de 1 s d
 - **OF**: a los 3 s de abrir, si el mid del Sí en el libro REST está a ≥ 5¢ de 0,50, compra el lado favorito.
 - **OFb**: a los 30 s, solo si Chainlink va ≥ $40 a favor del favorito.
 - **OFc**: a los 3 s, solo si Chainlink ya va ≥ $10 a favor del favorito.
+- **OFd** (agregada el 21/12, pedido del usuario): a los 30 s, solo si Chainlink va ≥ $80 a favor del favorito. Su
+  balance cuenta desde ese día (el Balance muestra su fecha). Precio tope $0,95 (el límite de siempre).
 
 Ejecución: $5, límite = ask REST al decidir + 2¢, fill si el libro REST a +200 ms alcanza hasta el límite (precio
 promedio de los niveles), comisión TAKER_FEE_RATE·p·(1−p). Resultado por TWAP de Chainlink (RTDS). Estado en
@@ -71,4 +73,10 @@ promedio de los niveles), comisión TAKER_FEE_RATE·p·(1−p). Resultado por TW
 
 Evidencia al registrarlas (todas elegidas mirando los mismos datos, 16/12-18/12): OF n=372 72 % +7,4¢ z 3,2; OFb n=128
 91 % +11¢ z 4,5; OFc n=314 74 % +8,8¢ z 3,6. En el backtest las tres pierden antes del 14/12 (control) y ganan después.
+Evidencia de OFd al registrarla (umbral elegido mirando estos datos, así que **no cuenta**; se juzga solo desde el
+21/12): 2.000 mercados 14/12-21/12, a los 30 s con Chainlink ≥ $80 a favor n=65, gana 91-100 % pagando 82-83¢,
++7 a +17¢ por acción en cada mitad de la muestra; OFb en vivo con el libro REST, separando las de ≥ $80: 22-1 +$10,78
+(n=23), y las de $40-80 −$14,43 (n≈94). Ojo: OFb también se veía muy bien al registrarla (91 %, +11¢, z 4,5) y en
+vivo quedó en ~0; con precios de 82-88¢ una pérdida borra ~9 ganadas, así que hace falta muestra.
+
 **Criterio:** ≥ 30 llenadas, z ≥ 2 con el REST y OK del usuario. Revisión con el resto de los observadores.

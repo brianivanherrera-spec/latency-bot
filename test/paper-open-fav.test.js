@@ -30,6 +30,12 @@ const keep = setInterval(() => {}, 1000);
   assert.strictEqual(A.OF.w, 1);
   // 7,46 acciones (=$5 al límite $0.67) llenadas a $0.65: 7,46 × (0,35 − 0,072·0,65·0,35)
   assert.ok(Math.abs(A.OF.pnl - 2.49) < 0.01, 'pnl ' + A.OF.pnl);
+  // OFd pide ≥ $80 a favor a los 30 s
+  assert.strictEqual(A.OFd.tries, 0);
+  const m6 = { startTime: Date.now(), yesTokenId: 'Y', noTokenId: 'N', question: 'm6' };
+  await of.onSnap(m6, 30, { spot_cl: 100085, strike: 100000 });
+  assert.strictEqual(A.OFd.fills, 1); assert.strictEqual(A.OFb.fills, 1);
+  of.settle(m6, 'UP'); assert.strictEqual(A.OFd.w, 1); assert.strictEqual(A.OF.w, 1);
   // mercado parejo: no opera
   const m2 = { startTime: 2000, yesTokenId: 'Y', noTokenId: 'N', question: 'm2' };
   books = { Y: book(0.50, 0.52), N: book(0.48, 0.50) };
@@ -63,6 +69,13 @@ const keep = setInterval(() => {}, 1000);
   assert.strictEqual(r2.pending.size, 0); assert.strictEqual(r2.state.acc.OF.fills, f0 - 1);
   assert.ok(lines.some(l => l.includes('sin cierre visto')));
   assert.ok(lines.some(l => l.includes('[PAPER-OF] WIN OF UP')));
-  assert.ok(of.summary().includes('OFb'));
+  assert.ok(of.summary().includes('OFb')); assert.ok(of.summary().includes('OFd'));
+  // archivo viejo sin OFd: OFd arranca en cero con su propia fecha, las demás conservan lo suyo
+  const f2 = path.join(dir, 'viejo.json');
+  fs.writeFileSync(f2, JSON.stringify({ since: '2026-12-18T15:30:00Z', acc: { OF: { w: 3, l: 1, pnl: 2 }, OFb: {}, OFc: {} } }));
+  const old = new PaperOpenFav({ logger, fetchFn, env: {}, file: f2 });
+  assert.strictEqual(old.state.acc.OF.w, 3); assert.strictEqual(old.state.acc.OFd.w, 0);
+  assert.ok(old.state.acc.OFd.since && !old.state.acc.OF.since);
+  assert.ok(/OFd \(a los 30 s con Chainlink ≥ \$80 a favor, desde \d{4}-/.test(old.summary()));
   console.log('paper-open-fav ok'); clearInterval(keep);
 })().catch(e => { console.error(e); process.exit(1); });
