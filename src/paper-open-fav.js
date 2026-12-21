@@ -11,6 +11,9 @@
  * hasta el límite (precio = promedio de los niveles tomados). Comisión taker TAKER_FEE_RATE·p·(1−p).
  * Resultado: el TWAP de Chainlink (RTDS) de apertura y cierre, la misma fuente que usa Polymarket.
  * Para adoptarla: ≥ 30 llenadas, z ≥ 2 y OK del usuario.
+ * Las llenadas que esperan el cierre se guardan en el mismo archivo (pending), así un reinicio no las pierde: al volver
+ * se liquidan normalmente si el bot ve el cierre; si pasaron más de PENDING_MAX_MS desde la apertura sin cierre, se
+ * descartan (la llenada no cuenta, igual que un mercado sin resultado) y se avisa en el log.
  */
 'use strict';
 const fs = require('fs');
@@ -23,6 +26,8 @@ const VARIANTS = [
   { id: 'OFb', t: 30, minGap: 40, label: 'a los 30 s con Chainlink ≥ $40 a favor' },
   { id: 'OFc', t: 3, minGap: 10, label: 'a los 3 s con Chainlink ≥ $10 a favor' },
 ];
+
+const PENDING_MAX_MS = 30 * 60000; // mercado de 5 min + TWAP de cierre: de sobra
 
 const r2 = v => Math.round(v * 100) / 100;
 const usd = v => `${v < 0 ? '−' : '+'}$${Math.abs(v).toFixed(2)}`;
@@ -38,9 +43,11 @@ class PaperOpenFav {
     this.limitPad = 0.02;
     this.fillDelayMs = 200;
     this.file = file || path.join(env.DATA_DIR || '/data', 'paper-of.json');
-    this.state = this._load();
-    this.pending = new Map(); // start → [{ id, side, price, size }]
+    this.now = () => Date.now();
+    this.pending = new Map(); // start → [{ id, side, price, size, lab }]
     this.done = new Set();    // `${start}:${id}` ya intentados
+    this.state = this._load();
+    this._expire();
   }
 
   _load() {
@@ -49,11 +56,38 @@ class PaperOpenFav {
       const s = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       const b = blank();
       for (const k of Object.keys(b)) Object.assign(b[k], s.acc?.[k] || {});
+      for (const [start, list] of Array.isArray(s.pending) ? s.pending : []) {
+        const st = Number(start);
+        if (!Number.isFinite(st) || !Array.isArray(list)) continue;
+        const ok = list.filter(p => p && b[p.id] && (p.side === 'UP' || p.side === 'DOWN') && p.price > 0 && p.size > 0);
+        if (!ok.length) continue;
+        this.pending.set(st, ok);
+        for (const p of ok) this.done.add(`${st}:${p.id}`);
+      }
+      if (this.pending.size) this.log?.info?.(`[PAPER-OF] recuperadas ${[...this.pending.values()].reduce((n, l) => n + l.length, 0)} llenadas abiertas del archivo`);
       return { since: s.since || new Date().toISOString(), acc: b };
     } catch (_) { return { since: new Date().toISOString(), acc: blank() }; }
   }
 
-  _save() { safeWriteAtomic(this.file, JSON.stringify(this.state)); }
+  _save() { safeWriteAtomic(this.file, JSON.stringify({ ...this.state, pending: [...this.pending] })); }
+
+  // Llenadas cuyo cierre ya no va a llegar (p. ej. el bot estuvo apagado al cierre): no cuentan
+  _expire() {
+    const lim = this.now() - PENDING_MAX_MS;
+    let n = 0;
+    for (const [start, list] of this.pending) {
+      if (start >= lim) continue;
+      this.pending.delete(start);
+      for (const p of list) {
+        const A = this.state.acc[p.id];
+        if (A) A.fills = Math.max(0, A.fills - 1);
+        this.log?.warn?.(`[PAPER-OF] ${p.id} ${p.lab || start}: sin cierre visto (reinicio), no cuenta`);
+        n++;
+      }
+    }
+    if (n) this._save();
+    return n;
+  }
 
   fee(p) { return this.feeRate * p * (1 - p); }
 
@@ -94,17 +128,18 @@ class PaperOpenFav {
       return;
     }
     const price = +f.vwap.toFixed(4);
-    A.fills++; this._save();
+    A.fills++;
     const list = this.pending.get(mkt.startTime) || [];
     list.push({ id: v.id, side, price, size, lab });
     this.pending.set(mkt.startTime, list);
+    this._save();
     this.log.info(`[PAPER-OF] ${v.id} ${side} ${lab} | +${t}s | favorito a ${Math.round(Math.max(mid, 1 - mid) * 100)}¢, ${g} | ask REST $${ask0.toFixed(2)}, orden ${size} a $${limit.toFixed(2)} | lleno a $${price.toFixed(3)} (REST a +200 ms)`);
   }
 
   // Al cierre (resultado por TWAP de Chainlink, como Polymarket)
   settle(mkt, outcome) {
     const list = this.pending.get(mkt?.startTime);
-    if (!list) return;
+    if (!list) { this._expire(); return; }
     this.pending.delete(mkt.startTime);
     for (const p of list) {
       const A = this.state.acc[p.id];
@@ -116,6 +151,7 @@ class PaperOpenFav {
       A.pnl = r2(A.pnl + pnl); A.sumPs += ps; A.sumPs2 += ps * ps;
       this.log.info(`[PAPER-OF] ${win ? 'WIN' : 'LOSS'} ${p.id} ${p.side} ${p.lab} @ $${p.price.toFixed(3)} ×${p.size} → ${usd(pnl)} | P&L ${p.id} ${usd(A.pnl)} (${A.w}-${A.l})`);
     }
+    this._expire();
     this._save();
     this.log.info(this.summary());
   }
