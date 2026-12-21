@@ -447,11 +447,16 @@ const httpServer = http.createServer(async (req, res) => {
     const feeds = healthProbe ? healthProbe() : null;
     const maxAge = parseInt(process.env.HEALTH_MAX_AGE_MS || '10000');
     const stale = feeds ? Object.entries(feeds).filter(([, v]) => v == null || v > maxAge).map(([k]) => k) : ['arrancando'];
-    res.writeHead(stale.length ? 503 : 200, { 'Content-Type': 'application/json' });
+    // 21/12: Chainlink cayó por falta de suscripción y este 503 hacía fallar cada deploy (Railway apaga el bot). El
+    // chequeo de Railway exige solo los feeds de HEALTH_REQUIRED (por defecto binance y polymarket); Chainlink se informa
+    // en stale_feeds y avisa por [FEED], pero no tumba el proceso: sin Chainlink B y los observadores ya no entran solos.
+    const required = (process.env.HEALTH_REQUIRED || 'binance,polymarket').split(',').map(x => x.trim()).filter(Boolean);
+    const blocking = feeds ? stale.filter(k => required.includes(k)) : stale;
+    res.writeHead(blocking.length ? 503 : 200, { 'Content-Type': 'application/json' });
     const sigStats = (typeof signal !== 'undefined' && signal?.getStats) ? signal.getStats() : {};
     const trackerStats = (typeof tracker !== 'undefined' && tracker?.getStats) ? tracker.getStats() : {};
     res.end(JSON.stringify({
-      status: stale.length ? 'degraded' : 'ok',
+      status: blocking.length ? 'down' : stale.length ? 'degraded' : 'ok',
       stale_feeds: stale,
       feed_age_ms: feeds,
       mode: process.env.DRY_RUN === 'true' ? 'paper' : 'live',
