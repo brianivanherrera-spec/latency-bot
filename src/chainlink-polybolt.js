@@ -26,6 +26,13 @@
  * `"provider": "chainlink"`. La clave sale de CHAINLINK_API_KEY (el "Username" de las credenciales de Data Streams en
  * app.chain.link) y nunca se escribe en el log. Sin la variable, se conecta como antes y el server responde
  * chainlink_key_required (se avisa una vez qué falta).
+ *
+ * Respaldo Pyth (pedido del usuario del 21/12, mientras la cuenta de Chainlink no tenga el stream BTC/USD,
+ * error chainlink_not_entitled): si el server rechaza el spot de Chainlink, en la misma conexión se pide price.crypto
+ * con provider PRICE_FALLBACK_PROVIDER (pyth por defecto; off lo apaga). Es una APROXIMACIÓN: Polymarket resuelve con
+ * Chainlink. No hay TWAP de Pyth por PolyBolt: el bot arma el suyo con el spot. Cada cambio de fuente deja una línea
+ * "[PRECIO-FUENTE]" (para separar después lo operado con Pyth) y, mientras se usa Pyth, cada 30 min se reconecta para
+ * volver a probar Chainlink primero.
  */
 'use strict';
 const WebSocket = require('ws');
@@ -35,6 +42,8 @@ const logger = new Logger('POLYBOLT');
 const URL_PB = process.env.POLYBOLT_URL || 'wss://ws-live-v2.polymarket.com/ws';
 const SYMBOL = 'btcusd';
 const PROVIDER = 'chainlink';
+const FALLBACK = process.env.PRICE_FALLBACK_PROVIDER === 'off' ? null : (process.env.PRICE_FALLBACK_PROVIDER || 'pyth');
+const RETRY_CHAINLINK_MS = 30 * 60000;
 const HISTORY_MS = 15 * 60 * 1000;
 const PING_MS = 30_000;
 const STALE_MS = 90_000;
@@ -47,9 +56,12 @@ const CHECK_MS = 1000;
 
 class PolyBoltClient {
   // getCreds: async () => ({ key, secret, passphrase }) | null
-  constructor({ getCreds, extraSymbols = [], chainlinkKey = process.env.CHAINLINK_API_KEY }) {
+  constructor({ getCreds, extraSymbols = [], chainlinkKey = process.env.CHAINLINK_API_KEY, fallback }) {
     this.getCreds = getCreds;
     this.chainlinkKey = chainlinkKey && String(chainlinkKey).trim() ? String(chainlinkKey).trim() : null;
+    this.fallback = fallback === undefined ? FALLBACK : fallback;
+    this.spotProvider = PROVIDER; // el que se pidió en esta conexión
+    this.spotSource = null;       // de quién llegó el último spot (payload.source o el pedido)
     this.extraSymbols = [...new Set(extraSymbols.map(x => String(x).toLowerCase()))].filter(x => x && x !== SYMBOL);
     this.extraHist = Object.fromEntries(this.extraSymbols.map(x => [x, { spot: [], twap: [] }]));
     this._onExtra = null;
@@ -94,6 +106,14 @@ class PolyBoltClient {
       this._timer = setInterval(() => {
         if (this.ws !== ws || ws.readyState !== WebSocket.OPEN) return;
         const now = Date.now();
+        // Con el respaldo, cada 30 min se reconecta para volver a probar Chainlink primero
+        if (this.spotSource && this.spotSource !== PROVIDER && this._fallbackAt && now - this._fallbackAt > RETRY_CHAINLINK_MS) {
+          this._fallbackAt = now;
+          logger.info('[POLYBOLT] Reintento de Chainlink (30 min con el respaldo): reconectando');
+          ws._selfClose = true;
+          try { ws.terminate(); } catch (_) {}
+          return;
+        }
         const why = this._staleReason(now);
         if (why) {
           logger.warn(`[POLYBOLT] Sin datos (${why}) — reconectando`);
@@ -160,6 +180,7 @@ class PolyBoltClient {
         this._authedAt = Date.now();
         this._attempt = 0;
         logger.info('[POLYBOLT] ✅ Autenticado — suscribiendo price.crypto y price.crypto.twap (btcusd)');
+        this.spotProvider = PROVIDER;
         this._send({ op: 'subscribe', subscriptions: [
           { channel: 'price.crypto', filter: { symbol: SYMBOL, provider: PROVIDER } },
           { channel: 'price.crypto.twap', filter: { symbol: SYMBOL, window_seconds: 60, provider: PROVIDER } },
@@ -181,6 +202,17 @@ class PolyBoltClient {
         // El ack de error puede no traer rid: con símbolos extra se aclara que puede ser de ellos (BTC salió en otro frame)
         const extra = this._extraRid != null && String(msg.rid) === this._extraRid;
         const err = `${msg.code}${msg.channel ? ` (${msg.channel})` : ''}`;
+        // Sin Chainlink para el spot de BTC: en la misma conexión, el respaldo (la conexión sigue abierta con estos errores)
+        if (!extra && this.fallback && this.spotProvider === PROVIDER && msg.channel === 'price.crypto'
+          && (msg.code === 'chainlink_not_entitled' || msg.code === 'chainlink_key_required')) {
+          this.spotProvider = this.fallback;
+          if (!this._fallbackAt) this._fallbackAt = Date.now();
+          this._send({ op: 'subscribe', subscriptions: [{ channel: 'price.crypto', filter: { symbol: SYMBOL, provider: this.fallback } }] });
+          if (!this._fallbackLogged) {
+            this._fallbackLogged = true;
+            logger.warn(`[POLYBOLT] Sin Chainlink (${msg.code}): pido el spot de BTC a ${this.fallback} (aproximación: Polymarket resuelve con Chainlink)`);
+          }
+        }
         if (msg.code === 'chainlink_key_required' && !this._keyHint) {
           this._keyHint = true;
           logger.warn(`[POLYBOLT] ${this.chainlinkKey ? 'el server rechazó la clave de Chainlink (CHAINLINK_API_KEY): revisar que sea el Username de Data Streams' : 'falta CHAINLINK_API_KEY (Username de las credenciales de Data Streams en app.chain.link): sin ella no hay precios de Chainlink'}`);
@@ -205,6 +237,15 @@ class PolyBoltClient {
       return;
     }
     if (msg.dropped > 0) this.diag.dropped += msg.dropped;
+    if (kind === 'spot') {
+      const src = String(p.source || this.spotProvider || PROVIDER).toLowerCase();
+      if (src !== this.spotSource) {
+        logger.warn(`[POLYBOLT] [PRECIO-FUENTE] spot de BTC ${this.spotSource ? `pasa de ${this.spotSource} a ${src}` : `de ${src}`}${src === PROVIDER ? '' : ' (aproximación: la resolución es Chainlink; lo operado desde ahora se separa por esta hora)'}`);
+        if (src === PROVIDER) this._fallbackAt = null; else if (!this._fallbackAt) this._fallbackAt = Date.now();
+        this.spotSource = src;
+        this.diag.spot_source = src;
+      }
+    }
     const points = Array.isArray(p.data) ? p.data : [p];
     for (const pt of points) {
       // value es número/decimal; full_accuracy_value es el decimal completo como string
