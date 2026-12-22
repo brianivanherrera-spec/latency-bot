@@ -48,6 +48,9 @@ Ningún grupo pierde plata en total: sacar uno solo sirve si en datos nuevos da 
    z ≥ 0.25: 10-0); en 12 días, con el modelo cerca de 50 % (precio justo 0.45-0.60, BTC cerca del strike) B ganó 49 %
    de 70 contra 67-80 % en el resto, aunque igual dejó +$28 porque compra barato ahí.
 
+**Cambio del 22/12 (decisión del usuario):** cuentan solo las operaciones desde el 15/12 13:10 ARG (después de NEX) y se decide en el
+control de las 100 operaciones, no a fin de diciembre. Ver EVALUACION-B5-VIVO.md, sección 10.
+
 Criterio (se decide al final de diciembre, solo con operaciones del 02/12 en adelante, REST +200 ms):
 el grupo que se saca tiene ≥ 30 operaciones, P&L negativo, y la diferencia contra el resto da z ≥ 2.
 Además el backtest CORTES2 (60-90 s) no tiene que contradecirlo. Si se cumple, se prueba primero en paper

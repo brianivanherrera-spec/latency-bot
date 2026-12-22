@@ -2,6 +2,9 @@
 
 Datos al 30/11 08:20 ARG. Todo en paper hasta hoy; nada pasa a real sin el OK explícito del usuario.
 
+> **Criterio vigente desde el 22/12/2026 (decisión del usuario): sección 10.** Lo que sigue (secciones 1 a 3) se midió antes
+> del motor nuevo de Polymarket (NEX, 14/12) y ya no alcanza para pasar a real.
+
 ## 1. Veredicto
 
 **B5 cumple los criterios para pasar a real con tamaño mínimo**, siempre que antes se haga el deploy del vivo con las protecciones de la sección 5.
@@ -64,7 +67,7 @@ Comisiones: el bot descuenta 0.072·p·(1−p) por acción; Gamma publica para B
 - Se toca el límite de pérdida del día dos días seguidos, o la cuenta baja de $30.
 - En las primeras 30 operaciones, el precio real pagado es en promedio > 2¢ peor que el de paper, o llenan < 70 % de las que llena paper.
 - Cualquier error de orden, saldo que no cuadra con la wallet o ganancia que no se cobra.
-- El backtest fuera de muestra de B baja de z 2 dos corridas seguidas.
+- El backtest fuera de muestra de B baja de z 2 dos corridas seguidas (desde el 22/12, solo con mercados posteriores a NEX: línea [BACKTEST-NEX]).
 
 ## 8. Decisiones pendientes del usuario
 
@@ -79,3 +82,28 @@ Comisiones: el bot descuenta 0.072·p·(1−p) por acción; Gamma publica para B
 - Liquidez medida con el libro REST a +200 ms en 138 intentos (26/11-01/12): con el ask dentro del límite (124), llenaban
   completas 122 a $5, **122 a $10** y 117 a $20; mediana ~1.160 acciones hasta el límite (una orden de $10 pide ~16-20).
 - Límites de pérdida escalados con el tamaño (sugerido −$30 por día, pausa debajo de $60). Decisión del usuario.
+
+## 10. Criterio con el motor nuevo (22/12, decisión del usuario: "usar solo datos nuevos")
+
+El 14/12 los mercados cripto pasaron a NEX y los market makers corrigen los precios en milisegundos. B, los filtros y el pase
+a real se deciden **solo con datos posteriores**; lo anterior queda como historia y no cuenta.
+
+- **Desde cuándo:** 15/12 13:10 ARG (deploy de la guarda REST, la regla de B tal como corre hoy).
+- **Cuenta:** B con el libro REST a +200 ms. Punto de partida: +$703,71 con 1.202 operaciones. EV por acción neto de 0,072·p·(1−p).
+- **Control: a las 100 operaciones** (cuando la cuenta REST +200 ms llegue a 1.302; al ritmo actual, ~02/01/2027).
+
+| Resultado a las 100 | Decisión |
+|---|---|
+| EV por acción ≤ 0 | No se pasa a real en febrero |
+| EV > 0 y z ≥ 2 | Sigue el plan (sección 6), siempre con el OK explícito del usuario |
+| EV > 0 y z < 2 | Sigue en paper; febrero se posterga |
+
+- **Hasta el control no se decide nada** con números parciales: se informa la cuenta y listo.
+- **Qué puede ver una muestra de 100:** el error es de ~5¢ por acción, así que solo confirma una ventaja de ~10¢ o más. Una de ~5¢
+  pide ~400 operaciones.
+- **Filtros F1-F4:** misma fecha de partida y la vara de siempre (≥ 30 sacadas, lo sacado pierde, z ≥ 2). Su decisión pasa de fin
+  de diciembre a este control.
+- **Datos:** `datos/b5-operaciones-desde-15dic.json` (los logs de Railway duran 7 días).
+
+**Al 22/12 16:00 ARG: 39 de 100.** 18-21, −$11,16, EV −5,9¢ (error 8,0¢), z −0,73. Ningún filtro cumple: F1 saca 7-11 −$10,39,
+F2 9-7 +$4,89, F3 9-10 +$4,14, F4 14-17 −$2,86, F123 17-17 +$3,05.
