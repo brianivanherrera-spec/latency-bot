@@ -23,11 +23,16 @@ const VARIANTS = [
   // BR (pedido del usuario del 17/12, después del pase a NEX): la regla B tal cual, pero decide y llena con el libro REST
   // (el WS de NEX llega 0.3-2 s tarde en los movimientos rápidos). ¿Con el libro real todavía aparecen ventajas de 8 pts?
   { id: 'BR', tag: 'PAPER-BR', overrides: { restOnly: true }, bookSource: 'rest' },
+  // B25 (pedido del usuario del 22/12): hipótesis (vi) del backtest, registrada el 21/10: la regla B tal cual pero solo con
+  // ventaja ≥ 25 pts neta. Fuera de muestra desde el 21/10 el backtest dio n=42 +24,7¢/acc z 3,3; acá se mide con la
+  // ejecución de B (fill a +400 ms, libro REST a +200 ms). Se adopta con ≥ 30 llenadas, z ≥ 2 con el REST +200 ms y OK
+  // del usuario. PAPER_B25=off lo apaga.
+  { id: 'B25', tag: 'PAPER-B25', overrides: { edge: 0.25 } },
 ];
 
 function createVariants({ polyWs, env = process.env, fetchFn = globalThis.fetch } = {}) {
   const dir = env.DATA_DIR || '/data';
-  return VARIANTS.filter(v => v.bookSource !== 'rest' || env.PAPER_BR !== 'off').map(v => Object.assign(new PaperB({
+  return VARIANTS.filter(v => (v.bookSource !== 'rest' || env.PAPER_BR !== 'off') && (v.id !== 'B25' || env.PAPER_B25 !== 'off')).map(v => Object.assign(new PaperB({
     polyWs, env, fetchFn, tag: v.tag, name: v.id, overrides: v.overrides,
     stateFile: path.join(dir, `paper-${v.id.toLowerCase()}.json`),
     attFile: path.join(dir, `paper-${v.id.toLowerCase()}-attempts.jsonl`),

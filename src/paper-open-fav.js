@@ -45,6 +45,9 @@ class PaperOpenFav {
     this.minFav = 0.55;
     this.limitPad = 0.02;
     this.fillDelayMs = 200;
+    // Variantes apagadas (pedido del usuario del 22/12: OF y OFc pierden fuera de muestra, z −1,6 y −2,2): no
+    // entran más y su balance queda congelado en el resumen. PAPER_OF_OFF='' las vuelve a prender.
+    this.off = new Set(String(env.PAPER_OF_OFF ?? 'OF,OFc').split(',').map(x => x.trim()).filter(Boolean));
     this.file = file || path.join(env.DATA_DIR || '/data', 'paper-of.json');
     this.now = () => Date.now();
     this.pending = new Map(); // start → [{ id, side, price, size, lab }]
@@ -100,7 +103,7 @@ class PaperOpenFav {
 
   // Llamado por OPEN-SNAP a los +t s de cada mercado. snap: { spot_cl, strike, ... } (puede venir sin Chainlink)
   async onSnap(mkt, t, snap) {
-    const vs = VARIANTS.filter(v => v.t === t);
+    const vs = VARIANTS.filter(v => v.t === t && !this.off.has(v.id));
     if (!vs.length || !mkt?.yesTokenId || !mkt?.noTokenId || !mkt.startTime) return;
     let yes, no;
     try { [yes, no] = await Promise.all([fetchRestBook(this.fetch, mkt.yesTokenId, 1500), fetchRestBook(this.fetch, mkt.noTokenId, 1500)]); } catch (_) { yes = no = null; }
@@ -171,7 +174,7 @@ class PaperOpenFav {
       const A = this.state.acc[v.id], n = A.w + A.l;
       const mu = n ? A.sumPs / n : null, sd = n > 1 ? Math.sqrt(Math.max(0, (A.sumPs2 - n * mu * mu) / (n - 1))) : null;
       const z = sd ? +(mu / (sd / Math.sqrt(n))).toFixed(2) : null;
-      return `${v.id} (${v.label}${A.since ? `, desde ${A.since.slice(0, 16).replace('T', ' ')} UTC` : ''}): ${usd(A.pnl)} (${A.w}-${A.l}${n ? `, ${Math.round(A.w / n * 100)} %` : ''}) | intentos ${A.tries}, llenadas ${A.fills}, sin fill ${A.noFill}, sin REST ${A.noRest}${mu != null ? ` | EV/acc ${mu >= 0 ? '+' : ''}${(mu * 100).toFixed(1)}¢ z ${z ?? 'n/a'}` : ''}`;
+      return `${v.id} (${v.label}${this.off.has(v.id) ? ', APAGADA' : ''}${A.since ? `, desde ${A.since.slice(0, 16).replace('T', ' ')} UTC` : ''}): ${usd(A.pnl)} (${A.w}-${A.l}${n ? `, ${Math.round(A.w / n * 100)} %` : ''}) | intentos ${A.tries}, llenadas ${A.fills}, sin fill ${A.noFill}, sin REST ${A.noRest}${mu != null ? ` | EV/acc ${mu >= 0 ? '+' : ''}${(mu * 100).toFixed(1)}¢ z ${z ?? 'n/a'}` : ''}`;
     };
     return `[PAPER-OF] Balance desde ${this.state.since.slice(0, 16).replace('T', ' ')} UTC: ${VARIANTS.map(part).join(' || ')}`;
   }

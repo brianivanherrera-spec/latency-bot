@@ -13,7 +13,7 @@ const book = (bid, ask, size = 100) => ({ bids: [{ price: String(bid), size: '10
 
 const keep = setInterval(() => {}, 1000);
 (async () => {
-  const of = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir, TAKER_FEE_RATE: '0.072' } });
+  const of = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir, TAKER_FEE_RATE: '0.072', PAPER_OF_OFF: '' } });
   const mkt = { startTime: 1000, yesTokenId: 'Y', noTokenId: 'N', question: 'm1' };
   // UP favorito (mid 0.645), Chainlink +$20 a favor
   books = { Y: book(0.64, 0.65), N: book(0.35, 0.36) };
@@ -47,25 +47,25 @@ const keep = setInterval(() => {}, 1000);
   await of.onSnap(m3, 3, { spot_cl: 99950, strike: 100000 });
   assert.strictEqual(A.OF.noFill, 1);
   // persistencia
-  const again = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir } });
+  const again = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir, PAPER_OF_OFF: '' } });
   assert.strictEqual(again.state.acc.OF.w, 1);
   // llenadas abiertas: sobreviven a un reinicio y se liquidan al cierre
   const m4 = { startTime: Date.now(), yesTokenId: 'Y', noTokenId: 'N', question: 'm4' };
   books = { Y: book(0.64, 0.65), N: book(0.35, 0.36) };
   await of.onSnap(m4, 3, { spot_cl: 100020, strike: 100000 });
-  const r1 = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir } });
+  const r1 = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir, PAPER_OF_OFF: '' } });
   assert.strictEqual(r1.pending.get(m4.startTime)?.length, 2, 'OF y OFc abiertas tras reiniciar');
   const w0 = r1.state.acc.OF.w;
   await r1.onSnap(m4, 3, { spot_cl: 100020, strike: 100000 }); // no reintenta lo ya llenado
   assert.strictEqual(r1.state.acc.OF.tries, of.state.acc.OF.tries);
   r1.settle(m4, 'DOWN');
   assert.strictEqual(r1.state.acc.OF.l, of.state.acc.OF.l + 1); assert.strictEqual(r1.state.acc.OF.w, w0);
-  assert.strictEqual(new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir } }).pending.size, 0);
+  assert.strictEqual(new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir, PAPER_OF_OFF: '' } }).pending.size, 0);
   // abierta vieja sin cierre (bot apagado al cerrar): se descarta y no cuenta
   const m5 = { startTime: Date.now() - 31 * 60000, yesTokenId: 'Y', noTokenId: 'N', question: 'm5' };
   await r1.onSnap(m5, 3, { spot_cl: 100020, strike: 100000 });
   const f0 = r1.state.acc.OF.fills;
-  const r2 = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir } });
+  const r2 = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir, PAPER_OF_OFF: '' } });
   assert.strictEqual(r2.pending.size, 0); assert.strictEqual(r2.state.acc.OF.fills, f0 - 1);
   assert.ok(lines.some(l => l.includes('sin cierre visto')));
   assert.ok(lines.some(l => l.includes('[PAPER-OF] WIN OF UP')));

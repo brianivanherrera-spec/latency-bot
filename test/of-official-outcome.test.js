@@ -21,7 +21,7 @@ const fetchFn = async url => { const b = books[url.split('token_id=')[1]]; retur
 
 const keep = setInterval(() => {}, 1000);
 (async () => {
-  const of = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir, TAKER_FEE_RATE: '0.072' } });
+  const of = new PaperOpenFav({ logger, fetchFn, env: { DATA_DIR: dir, TAKER_FEE_RATE: '0.072', PAPER_OF_OFF: '' } });
   const mkt = { startTime: Date.now(), yesTokenId: 'Y', noTokenId: 'N', question: 'm1' };
   await of.onSnap(mkt, 3, { spot_cl: 100020, strike: 100000 });
   assert.ok(of.hasPending(mkt));

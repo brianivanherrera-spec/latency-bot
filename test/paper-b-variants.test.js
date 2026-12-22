@@ -43,7 +43,7 @@ const check = (c, msg) => { assert.ok(c, msg); ok++; };
   // ─── O1 y O3: archivos y reglas propios ───
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'paper-o-'));
   const [o1, o3] = createVariants({ polyWs, env: { ...env, DATA_DIR: dir }, fetchFn: fakeFetch });
-  check(o1.tag === 'PAPER-O1' && o3.tag === 'PAPER-O3' && VARIANTS.length === 3, 'observadores con su etiqueta (O1, O3 y BR)');
+  check(o1.tag === 'PAPER-O1' && o3.tag === 'PAPER-O3' && VARIANTS.length === 4, 'observadores con su etiqueta (O1, O3, BR y B25)');
   check(o1.stateFile.endsWith('paper-o1.json') && o1.attFile.endsWith('paper-o1-attempts.jsonl'), 'O1 con sus propios archivos');
   check(o3.stateFile.endsWith('paper-o3.json') && o3.attFile.endsWith('paper-o3-attempts.jsonl'), 'O3 con sus propios archivos');
   check(!fs.existsSync(path.join(dir, 'paper-b.json')) && !fs.existsSync(path.join(dir, 'paper-b-attempts.jsonl')), 'no tocan los archivos de B');

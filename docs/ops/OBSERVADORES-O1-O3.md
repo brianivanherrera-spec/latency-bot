@@ -107,3 +107,19 @@ Análisis del mismo día (promedio de cierre): el modelo del bot ya usa el prome
 transcurrida). Contra el ask, a 30 s del cierre no hay ventaja (EV −2,6 a +4,8¢ según el umbral, sin significación y con
 signo distinto en cada mitad de la muestra), y a 60 s con ≥ 8 pts la primera mitad da +11¢ y la segunda −2,4¢. No se
 registra ninguna regla nueva.
+
+## B25 — hipótesis (vi) en paper (22/12, pedido del usuario)
+
+La regla B tal cual (precio justo anclado, ask $0.30-$0.70, 120-30 s restantes, $5, fill a +400 ms, libro REST a +200 ms), pero
+solo con **ventaja ≥ 25 pts neta de comisión** (`overrides: { edge: 0.25 }` en `src/paper-b-variants.js`). Viene de la
+hipótesis (vi) del backtest, registrada el 21/10: fuera de muestra desde el 21/10 dio n=42, +24,7¢/acc, z 3,3 (backtest del
+22/12 03:32 ARG). Cuenta propia (`paper-b25.json`, línea `[PAPER-B25]`), no toca a B. `PAPER_B25=off` la apaga.
+
+**Vara para adoptarla:** ≥ 30 llenadas acá, z ≥ 2 con el libro REST +200 ms y OK del usuario. Ojo: con ventaja ≥ 25 pts
+dispara poco (en el backtest ~1 cada 200 mercados), así que juntar 30 puede llevar semanas.
+
+## OF y OFc apagadas (22/12, pedido del usuario)
+
+OF (−$133,86, 356-227, −3,3¢/acc, z −1,6) y OFc (−$140,79, 234-150, −5,5¢/acc, z −2,2) no entran más; su balance queda
+congelado en la línea `[PAPER-OF] Balance` con "APAGADA". OFb y OFd siguen. `PAPER_OF_OFF` (por defecto `OF,OFc`) elige
+cuáles apagar; vacío las prende todas.
