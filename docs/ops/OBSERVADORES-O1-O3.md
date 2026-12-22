@@ -136,6 +136,12 @@ propia (`paper-mp.json`, línea `[PAPER-MP]`), no toca a B. `PAPER_MP=off` la ap
 que se eligió (14/12 al 21/12 10:05 ARG): n=80, +8,8¢/acc, z 1,64. Posteriores (21/12 10:10 al 22/12 16:20 ARG): n=19, +14,6¢, z 1,26.
 Todo junto pagando 3¢ más: +6,9¢, z 1,42. Es un indicio, no una prueba.
 
+**Corrección (22/12 17:04 ARG, primer backtest con la regla): el indicio casi desaparece con llenado realista.** Con el ask de 1 s
+después y el límite justo, desde NEX: 97 disparos, 78 llenados, −0,5¢/acc, z −0,09; antes de NEX (control): n=212, −0,5¢, z −0,16;
+fuera de muestra: n=14, +7,9¢, z 0,61. Mirando en cada segundo: n=459, −0,9¢, z −0,41. Las fotos contaban como compradas ~20
+operaciones que no se podían llenar, casi todas ganadoras (el precio se escapaba en ese segundo). El observador queda prendido para
+medirlo con el libro REST a +200 ms, pero la expectativa es baja.
+
 **Vara para adoptarla:** ≥ 100 operaciones en su cuenta REST +200 ms (~11 por día), EV > 0 con z ≥ 2 y OK del usuario. Antes de las
 100 no se decide nada. El backtest la sigue como hipótesis (ix), fuera de muestra desde el 21/12 13:10 UTC, con "cada segundo" y B
 como comparación.
