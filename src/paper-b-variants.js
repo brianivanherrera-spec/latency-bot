@@ -2,7 +2,7 @@
  * Observadores O1 y O3 (pedido del usuario del 14/12): cuentas de paper aparte, con la misma ejecución que B
  * (src/paper-b.js: límite fair, fill a +400 ms, libro REST a +200 ms, ganador de Gamma) y otra regla de entrada.
  * No cambian nada de B: tienen su propio estado, sus propios intentos y su propia línea de log ([PAPER-O1], [PAPER-O3]).
- * Nunca mandan órdenes. PAPER_B_VARIANTS=off los apaga (PAPER_BR=off solo a BR).
+ * Nunca mandan órdenes. PAPER_B_VARIANTS=off los apaga (PAPER_BR, PAPER_B25 y PAPER_MP=off, de a uno).
  *
  * Fijados el 14/12 ANTES de ver resultados (docs/ops/OBSERVADORES-O1-O3.md); fuera de muestra desde el deploy:
  *   O1  B temprano: la regla B tal cual (precio justo anclado, ventaja ≥ 8 pts neta, ask $0.30-$0.70) pero entre
@@ -28,11 +28,18 @@ const VARIANTS = [
   // ejecución de B (fill a +400 ms, libro REST a +200 ms). Se adopta con ≥ 30 llenadas, z ≥ 2 con el REST +200 ms y OK
   // del usuario. PAPER_B25=off lo apaga.
   { id: 'B25', tag: 'PAPER-B25', overrides: { edge: 0.25 } },
+  // MP (pedido del usuario del 22/12): modelo puro. Compra contra la p del modelo tal cual, sin anclarla al precio de
+  // Polymarket, con la ventana, el rango de ask, la ventaja (8 pts neta) y la ejecución de B, y mirando solo a los 120, 90, 60 y
+  // 30 s, como las fotos con que se eligió: desde NEX n=80 +8,8¢ z 1,64 y 19 posteriores +14,6¢ z 1,26 (precio del WS, sin
+  // llenado real). Hipótesis (ix) del backtest. Se juzga con el libro REST a +200 ms. PAPER_MP=off lo apaga.
+  { id: 'MP', tag: 'PAPER-MP', overrides: { fair: 'model', snapS: 30 } },
 ];
+// Variable que apaga cada observador (además de PAPER_B_VARIANTS=off, que los apaga todos)
+const SWITCH = { BR: 'PAPER_BR', B25: 'PAPER_B25', MP: 'PAPER_MP' };
 
 function createVariants({ polyWs, env = process.env, fetchFn = globalThis.fetch } = {}) {
   const dir = env.DATA_DIR || '/data';
-  return VARIANTS.filter(v => (v.bookSource !== 'rest' || env.PAPER_BR !== 'off') && (v.id !== 'B25' || env.PAPER_B25 !== 'off')).map(v => Object.assign(new PaperB({
+  return VARIANTS.filter(v => !SWITCH[v.id] || env[SWITCH[v.id]] !== 'off').map(v => Object.assign(new PaperB({
     polyWs, env, fetchFn, tag: v.tag, name: v.id, overrides: v.overrides,
     stateFile: path.join(dir, `paper-${v.id.toLowerCase()}.json`),
     attFile: path.join(dir, `paper-${v.id.toLowerCase()}-attempts.jsonl`),

@@ -124,6 +124,22 @@ z 0,20; esos casos flojos salieron de la ventana y quedó el tramo bueno previo 
 falta el 10/11-22/11). Después de NEX, en vivo, las entradas de B con ≥ 25 pts que llenaron fueron 2 y perdieron las 2
 (19/12 13:24 y 20/12 04:08 ARG, −$6,64); otras 3 las frenó la guarda REST. A ~2 por semana, 30 llenadas son ~15 semanas.
 
+## MP — modelo puro (22/12, pedido del usuario)
+
+B parte del precio de Polymarket y le suma lo que se movió el modelo. MP **no se ancla**: compra cuando la probabilidad del modelo
+tal cual supera al ask en **≥ 8 pts netos de comisión** (`overrides: { fair: 'model', snapS: 30 }`). Mira solo **a los 120, 90, 60
+y 30 s** antes del cierre (una muestra por marca, hasta 2 s después), porque así se eligió la regla. Lo demás es igual a B: ask
+$0.30-$0.70, $5, un intento por mercado, límite justo, guarda REST, fill a +400 ms y cuenta con el libro REST a +200 ms. Cuenta
+propia (`paper-mp.json`, línea `[PAPER-MP]`), no toca a B. `PAPER_MP=off` la apaga.
+
+**De dónde sale:** fotos cada 30 s de los mercados desde NEX, con precios del WS (no llenados reales) y sin libros congelados. Con los
+que se eligió (14/12 al 21/12 10:05 ARG): n=80, +8,8¢/acc, z 1,64. Posteriores (21/12 10:10 al 22/12 16:20 ARG): n=19, +14,6¢, z 1,26.
+Todo junto pagando 3¢ más: +6,9¢, z 1,42. Es un indicio, no una prueba.
+
+**Vara para adoptarla:** ≥ 100 operaciones en su cuenta REST +200 ms (~11 por día), EV > 0 con z ≥ 2 y OK del usuario. Antes de las
+100 no se decide nada. El backtest la sigue como hipótesis (ix), fuera de muestra desde el 21/12 13:10 UTC, con "cada segundo" y B
+como comparación.
+
 ## OF y OFc apagadas (22/12, pedido del usuario)
 
 OF (−$132,65, 358-228) y OFc (−$145,76, 234-151) no entran más (balances finales; EV al decidirlo −3,3¢ z −1,6 y −5,5¢ z −2,2); su balance queda

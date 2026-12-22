@@ -45,7 +45,7 @@ const fakeFetch = async (url) => {
   const vs = createVariants({ polyWs, env: { ...env, DATA_DIR: dir }, fetchFn: fakeFetch });
   const br = vs.find(v => v.name === 'BR');
   check(br && br.bookSource === 'rest' && br.tag === 'PAPER-BR' && br.cfg.restOnly === true, 'BR creada con libro REST');
-  check(vs.filter(v => v.bookSource === 'ws').length === 3, 'O1, O3 y B25 siguen con el WS');
+  check(vs.filter(v => v.bookSource === 'ws').length === 4, 'O1, O3, B25 y MP siguen con el WS');
   check(br.describe().startsWith('con el libro REST'), br.describe());
   check(!createVariants({ polyWs, env: { ...env, DATA_DIR: dir, PAPER_BR: 'off' } }).some(v => v.name === 'BR'), 'PAPER_BR=off la apaga');
 

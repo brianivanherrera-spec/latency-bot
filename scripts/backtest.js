@@ -35,6 +35,7 @@ const OUT = process.argv[3] || path.join(DATA_DIR, 'backtest-report.json');
 const FEE = parseFloat(process.env.TAKER_FEE_RATE || '0.072');
 const { normCdf } = require('../src/fair-value');
 const wsStale = require('../src/ws-stale');
+const { snapMark } = require('../src/snap-mark');
 // Piso de σ del modo blend del modelo FAIR (src/index-final.js), en unidades de las columnas sigma_*_e6
 const SIGMA_FLOOR_E6 = parseFloat(process.env.FAIR_SIGMA_FLOOR || '3e-5') * 1e6;
 const fee = p => FEE * p * (1 - p);
@@ -254,6 +255,8 @@ function fires(R, i, side, cfg, ask, bid) {
     const pa = side === 'UP' ? pj : 1 - pj;
     return pa - ask - fee(ask) >= cfg.e;
   }
+  // Modelo puro (hipótesis (ix), observador MP): p del modelo tal cual contra el ask, neto de comisión
+  if (cfg.kind === 'model') return (side === 'UP' ? r.p : 1 - r.p) - ask - fee(ask) >= cfg.e;
   if (cfg.kind === 'live') return (cfg.field === 'pass' ? r.pass : r.bsig) === (side === 'UP' ? 1 : -1);
   // Señal real del bot + filtro FAIR como en vivo (ventaja = P_modelo − ask, sin comisión; ask ≥ 0.50)
   if (cfg.kind === 'livegate') {
@@ -316,9 +319,18 @@ const LIVE_SL_TOL = 3;
 // live: B15 intentó en vivo en ese mercado, mismo lado y ±LIVE_SL_TOL s: ask2 es el ask del REST a +200 ms del vivo.
 function firstFire(mk, cfg) {
   const R = mk.rows;
+  let mark = null;
   for (let i = 0; i < R.length - 1; i++) {
     const r = R[i];
-    if (!r || r.sl > cfg.tMax || r.sl < cfg.tMin) continue;
+    if (!r) continue;
+    const sl = cfg.snap ? Math.round(r.sl) : r.sl;
+    if (sl > cfg.tMax || sl < cfg.tMin) continue;
+    if (cfg.snap) { // solo en las marcas de cada cfg.snap segundos, como el observador MP
+      if (r.ya == null || r.yb == null) continue;
+      const g = snapMark(r.sl, cfg.snap);
+      if (g == null || g === mark) continue;
+      mark = g;
+    }
     for (const side of cfg.side ? [cfg.side] : ['UP', 'DOWN']) {
       const ask = side === 'UP' ? r.ya : r.na, bid = side === 'UP' ? r.yb : r.nb;
       if (ask == null || ask < cfg.lo || ask > cfg.hi) continue;
@@ -469,7 +481,7 @@ function limitExec(markets, cfg, buffer) {
 // entre ask + 1¢ y el tope (por defecto, máximo del rango + 2¢, como en vivo). Llena si el ask 1 s después
 // sigue ≤ límite y paga max(ask, ask 1 s después); acciones = floor($5 / límite), como en vivo.
 function fairLimitOf(f, mk, cfg, margin, cap = cfg.hi + 0.02) {
-  const r = mk.rows[f.i], pj = (cfg.blend ? r.pAdjB : cfg.tol ? r.pAdjT : r.pAdj);
+  const r = mk.rows[f.i], pj = cfg.kind === 'model' ? r.p : (cfg.blend ? r.pAdjB : cfg.tol ? r.pAdjT : r.pAdj);
   const pa = f.side === 'UP' ? pj : 1 - pj, l0 = pa - margin;
   const L = Math.floor((l0 - fee(Math.min(0.99, Math.max(0.01, l0)))) * 100 + 1e-9) / 100;
   return Math.max(+(f.ask + 0.01).toFixed(2), Math.min(+cap.toFixed(2), L));
@@ -1014,6 +1026,14 @@ if (require.main === module) (async () => {
     // con mercados desde HIPOTESIS8_DESDE (z ≥ 2, ≥ 30 operaciones); lo anterior al 16/12 12:40 UTC es fuera de
     // la muestra con que se eligió y sirve de control.
     report.paperBHyp8 = openFavStats(markets);
+    // Hipótesis (ix), registrada el 22/12 (pedido del usuario; bitácora ~16:36 ARG): modelo puro, sin anclar al precio de
+    // Polymarket, mirando a los 120, 90, 60 y 30 s (observador MP). Se eligió con mercados del 14/12 14:25 al 21/12 13:05 UTC;
+    // se juzga solo con los de HIPOTESIS9_DESDE en adelante (z ≥ 2, ≥ 30 llenadas). "cada segundo" es solo comparación.
+    { const h9From = Date.parse(process.env.HIPOTESIS9_DESDE || '2026-12-21T13:10:00Z'), nx9 = Date.parse(process.env.NEX_DESDE || '2026-12-14T00:00:00Z');
+      const mCfg = { ...bCfg, kind: 'model' }, sCfg = { ...mCfg, snap: 30 };
+      const h9 = markets.filter(m => m.start >= h9From), nex9 = markets.filter(m => m.start >= nx9), pre9 = markets.filter(m => m.start < nx9);
+      const set = cfg => ({ hold: fl(h9, cfg), nex: fl(nex9, cfg), pre: fl(pre9, cfg) });
+      report.paperBHyp9 = { from: new Date(h9From).toISOString(), markets: h9.length, snap: set(sCfg), sec: set(mCfg), base: set(bCfg) }; }
     // Umbral de ventaja (pedido del usuario del 16/12): B con 5, 6 y 7 pts contra los 8 actuales, con el fill del límite
     // justo, en los mercados desde que se fijó B (fuera de muestra) y en el 40 % más nuevo. "extra" = solo las llenadas con
     // ventaja menor a 8 pts, las que se sumarían al bajar el umbral (entradas nuevas o más tempranas).
@@ -1093,6 +1113,8 @@ if (require.main === module) (async () => {
     { const H8 = report.paperBHyp8, ox = x => `n=${x.n} WR=${x.wr} EV/acc=${x.ev} z=${x.z} P&L=$${x.pnl}`;
       console.log(`[BACKTEST-B-HIPOTESIS] (viii) comprar el favorito del mercado a los 3 s de abrir (mid ≥ 0,55; ask 1 s después; $5), fuera de muestra desde ${H8.from.slice(0, 16).replace('T', ' ')} UTC (${H8.hold.markets} mercados; se adopta en paper con z ≥ 2 y ≥ 30 acá): ${ox(H8.hold)} || antes de la muestra (hasta ${H8.sampleFrom.slice(0, 16).replace('T', ' ')} UTC, control): ${ox(H8.before)} | por precio del favorito: ${H8.byPrice.map(b => `${b.lo.toFixed(2)}-${b.hi.toFixed(2)} ${ox(b.s)}`).join(' | ')} | desde NEX ${ox(H8.nex)} || la muestra (16/12-18/12, con la que se eligió): ${ox(H8.sample)}`);
       for (const v of H8.variants) console.log(`[BACKTEST-B-HIPOTESIS] (viii-${v.id}) favorito ${v.label} (ask 1 s después; $5; Chainlink reconstruido del modelo), fuera de muestra desde ${v.from.slice(0, 16).replace('T', ' ')} UTC (${v.hold.markets} mercados; z ≥ 2 y ≥ 30 acá): ${ox(v.hold)} || antes de la muestra (control): ${ox(v.before)} | desde NEX ${ox(v.nex)} | la muestra: ${ox(v.sample)}`); }
+    { const H9 = report.paperBHyp9, s9 = x => `fuera de muestra ${hx(x.hold)} | todo desde NEX ${hx(x.nex)} | antes de NEX (control) ${hx(x.pre)}`;
+      console.log(`[BACKTEST-B-HIPOTESIS] (ix) modelo puro a los 120, 90, 60 y 30 s (observador MP), fuera de muestra desde ${H9.from.slice(0, 16).replace('T', ' ')} UTC (${H9.markets} mercados; z ≥ 2 y ≥ 30 llenadas acá): ${s9(H9.snap)} || modelo puro en cada segundo (comparación): ${s9(H9.sec)} || B: ${s9(H9.base)}`); }
     { const U = report.paperBUmbral, pt = e => Math.round(e * 100), ux = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl}`;
       console.log(`[BACKTEST-B-UMBRAL] ventaja mínima de B, fuera de muestra desde ${U.from.slice(0, 16).replace('T', ' ')} UTC (${U.markets} mercados; límite justo margen ${Math.round(bMargin * 100)}): ${U.rows.map(r => `${pt(r.e)} pts: ${hx(r.hold)}`).join(' | ')} || solo las llenadas con ventaja < ${pt(bCfg.e)} pts que se suman: ${U.extra.map(x => `${pt(x.e)} pts: ${ux(x.hold)}`).join(' | ')} || test (40 % más nuevo, ${U.testMarkets} mercados): ${U.rows.map(r => `${pt(r.e)} pts ${hx(r.test)}`).join(' | ')} || extra en test: ${U.extra.map(x => `${pt(x.e)} pts ${ux(x.test)}`).join(' | ')}`); }
     { const N = report.nex, nx = x => `n=${x.n} WR=${x.wr} EV/acc=${x.evPerShare} z=${x.z} P&L=$${x.pnl} (disparos ${x.fires})`;

@@ -43,6 +43,7 @@ const { Logger } = require('./logger');
 const { marketLabel } = require('./market-label');
 const { fetchRestBook, restSizeUpTo, restVwapUpTo } = require('./book-check');
 const { watchCatchup } = require('./ws-catchup');
+const { snapMark } = require('./snap-mark');
 const logger = new Logger('PAPER-B');
 
 const GAMMA = 'https://gamma-api.polymarket.com';
@@ -97,6 +98,9 @@ class PaperB {
       // Libro REST (observador BR, 17/12): decide con el libro REST que le pasa el shadow (src/shadow.js) y llena con el REST a
       // +checkMs/+delayMs, sin el WS. B: false.
       restOnly: false,
+      // Fotos (observador MP, 22/12): con snapS > 0 decide solo en las marcas de cada snapS segundos restantes (120, 90, 60 y
+      // 30 con 30), como el análisis que eligió la regla; 0 = en cada segundo. B: 0.
+      snapS: 0,
       // WS sin datos (bitácora 14/12): una reconexión del watchdog del WS de Polymarket hace menos de wsWatchdogMs.
       // Solo registro: el intento queda marcado y no cuenta en las cuentas con el libro REST ni en B con filtros
       // (B decide y llena con el WS igual que siempre). No se usa la edad del top: en mercados quietos es normal
@@ -124,7 +128,8 @@ class PaperB {
     const g2 = !this.probe ? '' : `; segunda conexión distinta al decidir (≥ ${Math.round(c.ws2Tol * 100)}¢ y dato ≥ ${c.ws2Ms} ms más nuevo): ${c.ws2Guard ? 'no entra' : 'solo se mide'}`;
     const src = c.restOnly ? 'con el libro REST (pedido cada 250 ms en la ventana) en vez del WS, ' : '';
     const rule = c.fair === 'model' ? `precio justo = modelo${c.minModelP > 0 ? ` con p del lado ≥ ${c.minModelP}` : ''}` : 'regla anclada';
-    return `${src}${rule}: ventaja ≥ ${Math.round(c.edge * 100)} pts neta de comisión, ask $${c.lo.toFixed(2)}-$${c.hi.toFixed(2)}, ${c.tMax}-${c.tMin} s restantes, $${c.stake} por operación (${lim}, tope $${c.cap.toFixed(2)}), fill a +${c.delayMs} ms (registro a +${c.checkMs} ms)${guard}${g2}`;
+    const snap = c.snapS > 0 ? ` (mira solo a los ${Array.from({ length: Math.floor(c.tMax / c.snapS) - Math.ceil(c.tMin / c.snapS) + 1 }, (_, i) => (Math.floor(c.tMax / c.snapS) - i) * c.snapS).join(', ')} s)` : '';
+    return `${src}${rule}: ventaja ≥ ${Math.round(c.edge * 100)} pts neta de comisión, ask $${c.lo.toFixed(2)}-$${c.hi.toFixed(2)}, ${c.tMax}-${c.tMin} s restantes${snap}, $${c.stake} por operación (${lim}, tope $${c.cap.toFixed(2)}), fill a +${c.delayMs} ms (registro a +${c.checkMs} ms)${guard}${g2}`;
   }
 
   // Resolución de respaldo (reinicios, o si el shadow no resolvió) y resumen cada 5 min
@@ -150,12 +155,18 @@ class PaperB {
     const prev3 = st.asks.length >= 3 ? st.asks[st.asks.length - 3] : null;
     st.asks.push(s.p != null && s.src === 1 ? { UP: s.yesAsk ?? null, DOWN: s.noAsk ?? null } : null);
     if (st.asks.length > 3) st.asks.shift();
-    const inWin = s.T <= this.cfg.tMax && s.T >= this.cfg.tMin;
+    const Tw = this.cfg.snapS > 0 ? Math.round(s.T) : s.T;
+    const inWin = Tw <= this.cfg.tMax && Tw >= this.cfg.tMin;
     if (inWin) st.inWin++;
     if (s.yesBid == null || s.yesAsk == null || s.p == null || s.src !== 1) { st.anchor = null; return; }
     const mid = (s.yesBid + s.yesAsk) / 2;
     if (!st.anchor || Math.abs(mid - st.anchor.mid) > 1e-9) st.anchor = { mid, p: s.p };
     if (st.tried || !inWin) return;
+    if (this.cfg.snapS > 0) {
+      const g = snapMark(s.T, this.cfg.snapS);
+      if (g == null || st.mark === g) return;
+      st.mark = g;
+    }
     st.withData++;
     const pAdj = Math.min(0.999, Math.max(0.001, mid + (s.p - st.anchor.p)));
     for (const side of ['UP', 'DOWN']) {
