@@ -35,7 +35,30 @@ async function getJson(url) {
   return res.json();
 }
 
+// Resultado oficial de un evento de Gamma: 'UP' | 'DOWN' | null (sin resolver o sin datos)
+function outcomeOf(event) {
+  const m0 = event?.markets?.[0];
+  let op = m0?.outcomePrices, outs = m0?.outcomes;
+  try {
+    if (typeof op === 'string') op = JSON.parse(op);
+    if (typeof outs === 'string') outs = JSON.parse(outs);
+  } catch (_) { return null; }
+  if (!Array.isArray(op)) return null;
+  const p0 = Number(op[0]);
+  const upFirst = !Array.isArray(outs) || /up/i.test(outs[0]);
+  if (p0 >= 0.99) return upFirst ? 'UP' : 'DOWN';
+  if (p0 <= 0.01) return upFirst ? 'DOWN' : 'UP';
+  return null;
+}
+
 class PriceToBeat {
+  // Resultado oficial del mercado BTC 5m que empezó en startMs (null si todavía no resolvió)
+  async officialOutcome(startMs) {
+    const data = await getJson(`${GAMMA}/events?slug=btc-updown-5m-${Math.floor(startMs / 1000)}`);
+    const event = Array.isArray(data) ? data[0] : (data.events || data.data || [])[0];
+    return outcomeOf(event);
+  }
+
   constructor() {
     this._keysLogged = false;
     this._webFailLogged = false;
@@ -162,4 +185,4 @@ class PriceToBeat {
   }
 }
 
-module.exports = { PriceToBeat };
+module.exports = { PriceToBeat, outcomeOf };

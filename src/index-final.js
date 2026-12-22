@@ -1396,7 +1396,24 @@ async function main() {
         const parts = [];
         if (twS != null && twC != null) parts.push(`TWAP60 ${fmtRes(twS, twC)}`);
         saveOpenSnaps(mkt, rtS != null && rtC != null ? (rtC >= rtS ? 'UP' : 'DOWN') : null, rtS, rtC);
-        try { paperOF?.settle(mkt, rtS != null && rtC != null ? (rtC >= rtS ? 'UP' : 'DOWN') : null); } catch (e) { logger.warn(`[PAPER-OF] cierre: ${e.message}`); }
+        const ofOut = rtS != null && rtC != null ? (rtC >= rtS ? 'UP' : 'DOWN') : null;
+        if (ofOut || !paperOF?.hasPending(mkt)) {
+          try { paperOF?.settle(mkt, ofOut); } catch (e) { logger.warn(`[PAPER-OF] cierre: ${e.message}`); }
+        } else {
+          // Sin TWAP del RTDS (sin Chainlink): esperar el resultado oficial de Polymarket (Gamma
+          // publica outcomePrices al resolver); se reintenta hasta 15 min después del cierre.
+          const delays = [90, 150, 240, 360, 600, 900];
+          const tryOf = async (i) => {
+            let out = null;
+            try { out = await priceToBeat.officialOutcome(mkt.startTime); } catch (_) { /* reintento */ }
+            if (out || i >= delays.length - 1) {
+              try { paperOF.settle(mkt, out, out ? 'oficial' : null); } catch (e) { logger.warn(`[PAPER-OF] cierre: ${e.message}`); }
+              return;
+            }
+            setTimeout(() => tryOf(i + 1), (delays[i + 1] - delays[i]) * 1000);
+          };
+          setTimeout(() => tryOf(0), delays[0] * 1000);
+        }
         // Resultado para el cierre: TWAP RTDS (fuente de Polymarket) > TWAP propio > spot Chainlink
         const win = (a, b) => (a != null && b != null) ? (b >= a ? 'UP' : 'DOWN') : null;
         const winRt = win(rtS, rtC), winTw = win(twS, twC), winCl = win(clS, clC);

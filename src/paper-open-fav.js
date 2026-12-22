@@ -143,8 +143,11 @@ class PaperOpenFav {
     this.log.info(`[PAPER-OF] ${v.id} ${side} ${lab} | +${t}s | favorito a ${Math.round(Math.max(mid, 1 - mid) * 100)}¢, ${g} | ask REST $${ask0.toFixed(2)}, orden ${size} a $${limit.toFixed(2)} | lleno a $${price.toFixed(3)} (REST a +200 ms)`);
   }
 
-  // Al cierre (resultado por TWAP de Chainlink, como Polymarket)
-  settle(mkt, outcome) {
+  hasPending(mkt) { return this.pending.has(mkt?.startTime); }
+
+  // Al cierre (resultado por TWAP de Chainlink, como Polymarket; sin Chainlink, el resultado
+  // oficial de Polymarket, con src = 'oficial')
+  settle(mkt, outcome, src = null) {
     const list = this.pending.get(mkt?.startTime);
     if (!list) { this._expire(); return; }
     this.pending.delete(mkt.startTime);
@@ -156,7 +159,7 @@ class PaperOpenFav {
       const pnl = p.size * ps;
       if (win) A.w++; else A.l++;
       A.pnl = r2(A.pnl + pnl); A.sumPs += ps; A.sumPs2 += ps * ps;
-      this.log.info(`[PAPER-OF] ${win ? 'WIN' : 'LOSS'} ${p.id} ${p.side} ${p.lab} @ $${p.price.toFixed(3)} ×${p.size} → ${usd(pnl)} | P&L ${p.id} ${usd(A.pnl)} (${A.w}-${A.l})`);
+      this.log.info(`[PAPER-OF] ${win ? 'WIN' : 'LOSS'} ${p.id} ${p.side} ${p.lab} @ $${p.price.toFixed(3)} ×${p.size} → ${usd(pnl)} | P&L ${p.id} ${usd(A.pnl)} (${A.w}-${A.l})${src === 'oficial' ? ' | resultado oficial de Polymarket (sin TWAP de Chainlink)' : ''}`);
     }
     this._expire();
     this._save();
