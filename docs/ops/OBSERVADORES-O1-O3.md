@@ -118,8 +118,14 @@ hipótesis (vi) del backtest, registrada el 21/10: fuera de muestra desde el 21/
 **Vara para adoptarla:** ≥ 30 llenadas acá, z ≥ 2 con el libro REST +200 ms y OK del usuario. Ojo: con ventaja ≥ 25 pts
 dispara poco (en el backtest ~1 cada 200 mercados), así que juntar 30 puede llevar semanas.
 
+**Corrección (22/12, revisión de la teoría): la evidencia de (vi) es más débil que lo que dice arriba.** El backtest solo lee los
+últimos 30 días (`BACKTEST_DAYS`), así que "desde el 21/10" es en realidad desde ~22/11. El 10/11 la misma hipótesis daba n=87,
+z 0,20; esos casos flojos salieron de la ventana y quedó el tramo bueno previo a NEX. Sumando los dos tramos, z ≈ 2,0 (a mano, y
+falta el 10/11-22/11). Después de NEX, en vivo, las entradas de B con ≥ 25 pts que llenaron fueron 2 y perdieron las 2
+(19/12 13:24 y 20/12 04:08 ARG, −$6,64); otras 3 las frenó la guarda REST. A ~2 por semana, 30 llenadas son ~15 semanas.
+
 ## OF y OFc apagadas (22/12, pedido del usuario)
 
-OF (−$133,86, 356-227, −3,3¢/acc, z −1,6) y OFc (−$140,79, 234-150, −5,5¢/acc, z −2,2) no entran más; su balance queda
+OF (−$132,65, 358-228) y OFc (−$145,76, 234-151) no entran más (balances finales; EV al decidirlo −3,3¢ z −1,6 y −5,5¢ z −2,2); su balance queda
 congelado en la línea `[PAPER-OF] Balance` con "APAGADA". OFb y OFd siguen. `PAPER_OF_OFF` (por defecto `OF,OFc`) elige
 cuáles apagar; vacío las prende todas.
