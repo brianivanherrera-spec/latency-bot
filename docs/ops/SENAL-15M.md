@@ -30,3 +30,13 @@ los 3 y los 60 s de la apertura; precio $0,35-0,65; neto de comisión.
 stops y objetivos; la regla de B (precio de Binance contra el de Polymarket) en 15 min de las 5 monedas.
 
 Código: `docs/ops/senal15m/` (f15 datos, p2 modelo, dl2 operaciones de Polymarket, h1 prueba fijada, h2 controles). Todo con datos públicos.
+
+## Observador en paper S15 (pedido del usuario del 23/12)
+
+- **Fuente:** velas de 1 minuto de Binance **spot** (el bot ya la consulta). Repetida la misma prueba con spot: n = 7.552, +2,39¢ (z 2,70), así que no cambia nada.
+- **Modelo:** mismos parámetros, entrenado con spot hasta el 22/12/2026 (`src/models/senal15m.json`, 200 árboles). Todo lo que haga en vivo es posterior.
+- **Regla:** confianza ≥ 56 %, $5, ask REST entre $0,35 y $0,65, entre los 3 y los 60 s; límite ask + 2¢; llena con el REST a +200 ms si alcanza la cantidad; una compra por mercado.
+- **Resultado:** el oficial de Polymarket, con la comisión de cada mercado.
+- **Se juzga a las 4.000 operaciones (~50 días):** ganancia por acción > 0, z ≥ 2 con error agrupado por ronda, y OK del usuario. Antes no se decide nada.
+- **Líneas:** `[PAPER-S15]` (compras, WIN/LOSS, balance cada hora) y `[S15-RONDA]` (probabilidad y precios de las 5 monedas en cada ronda). `PAPER_S15=off` lo apaga.
+- Código: `src/paper-senal15.js`, `src/senal15-model.js`. No toca ninguna cuenta.

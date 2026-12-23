@@ -21,6 +21,7 @@ const { Logger } = require('./logger');
 const loopMonitor = require('./loop-monitor');
 const { fetchRestBook, restSizeUpTo } = require('./book-check');
 const { PaperOpenFav } = require('./paper-open-fav');
+const { PaperSenal15 } = require('./paper-senal15');
 const { marketLabel } = require('./market-label');
 const config = require('./config');
 const { randomUUID } = require('crypto');
@@ -1863,6 +1864,10 @@ async function main() {
   if (paperOF) {
     logger.info('[PAPER-OF] ✅ Observador OF activo (no toca ninguna cuenta) — favorito al abrir con el libro REST: OF a los 3 s; OFb a los 30 s con Chainlink ≥ $40 a favor; OFc a los 3 s con Chainlink ≥ $10 a favor (OF y OFc apagadas desde el 22/12, PAPER_OF_OFF); OFd a los 30 s con Chainlink ≥ $80 a favor | $5, límite ask + 2¢, fill con el REST a +200 ms');
     const h = setInterval(() => logger.info(paperOF.summary()), 60 * 60000); h.unref?.();
+  }
+  // Observador S15 (señal de dirección a 15 min, 23/12): con sus propios datos y relojes, solo paper; PAPER_S15=off lo apaga
+  if (process.env.PAPER_S15 !== 'off') {
+    try { new PaperSenal15({ logger }).start(); } catch (e) { logger.warn(`[PAPER-S15] no arrancó: ${e.message}`); }
   }
   const OPEN_SNAPS_FILE = path.join(process.env.DATA_DIR || '/data', 'open-snaps.jsonl');
   const takeOpenSnap = (mkt, offsetS) => {
