@@ -1,5 +1,5 @@
 'use strict';
-// 22/12: OF y OFc apagadas por defecto (PAPER_OF_OFF) y observador B25 = regla B con ventaja ≥ 25 pts
+// OF y OFc (22/12) y OFd (23/12) apagadas por defecto (PAPER_OF_OFF) y observador B25 = regla B con ventaja ≥ 25 pts
 const assert = require('assert');
 const fs = require('fs'); const os = require('os'); const path = require('path');
 const { PaperOpenFav } = require('../src/paper-open-fav');
@@ -20,7 +20,8 @@ const keep = setInterval(() => {}, 1000);
   assert.strictEqual(of.state.acc.OFc.tries, 0, 'OFc apagada no entra');
   await of.onSnap(mkt, 30, { spot_cl: 100090, strike: 100000 });
   assert.strictEqual(of.state.acc.OFb.fills, 1, 'OFb sigue');
-  assert.strictEqual(of.state.acc.OFd.fills, 1, 'OFd sigue');
+  assert.strictEqual(of.state.acc.OFd.tries, 0, 'OFd apagada no entra');
+  assert.ok(/OFd \(a los 30 s con Chainlink ≥ \$80 a favor, APAGADA/.test(of.summary()), of.summary());
   assert.ok(/OF \(a los 3 s, APAGADA/.test(of.summary()), of.summary());
 
   const polyWs = { on() {}, getBook() { return null; } };

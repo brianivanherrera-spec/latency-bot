@@ -1862,7 +1862,7 @@ async function main() {
   // Observador OF (favorito al abrir, 18/12): decide en las fotos de +3 s y +30 s con el libro REST; solo paper
   const paperOF = process.env.PAPER_OF === 'off' ? null : new PaperOpenFav({ logger, label: m => marketLabel(m?.question) });
   if (paperOF) {
-    logger.info('[PAPER-OF] ✅ Observador OF activo (no toca ninguna cuenta) — favorito al abrir con el libro REST: OF a los 3 s; OFb a los 30 s con Chainlink ≥ $40 a favor; OFc a los 3 s con Chainlink ≥ $10 a favor (OF y OFc apagadas desde el 22/12, PAPER_OF_OFF); OFd a los 30 s con Chainlink ≥ $80 a favor | $5, límite ask + 2¢, fill con el REST a +200 ms');
+    logger.info('[PAPER-OF] ✅ Observador OF activo (no toca ninguna cuenta) — favorito al abrir con el libro REST: OFb a los 30 s con Chainlink ≥ $40 a favor (apagadas: OF y OFc desde el 22/12 y OFd desde el 23/12, PAPER_OF_OFF) | $5, límite ask + 2¢, fill con el REST a +200 ms');
     const h = setInterval(() => logger.info(paperOF.summary()), 60 * 60000); h.unref?.();
   }
   // Observador S15 (señal de dirección a 15 min, 23/12): con sus propios datos y relojes, solo paper; PAPER_S15=off lo apaga

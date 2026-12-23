@@ -73,7 +73,7 @@ const keep = setInterval(() => {}, 1000);
   // archivo viejo sin OFd: OFd arranca en cero con su propia fecha, las demás conservan lo suyo
   const f2 = path.join(dir, 'viejo.json');
   fs.writeFileSync(f2, JSON.stringify({ since: '2026-12-18T15:30:00Z', acc: { OF: { w: 3, l: 1, pnl: 2 }, OFb: {}, OFc: {} } }));
-  const old = new PaperOpenFav({ logger, fetchFn, env: {}, file: f2 });
+  const old = new PaperOpenFav({ logger, fetchFn, env: { PAPER_OF_OFF: 'OF,OFc' }, file: f2 });
   assert.strictEqual(old.state.acc.OF.w, 3); assert.strictEqual(old.state.acc.OFd.w, 0);
   assert.ok(old.state.acc.OFd.since && !old.state.acc.OF.since);
   assert.ok(/OFd \(a los 30 s con Chainlink ≥ \$80 a favor, desde \d{4}-/.test(old.summary()));

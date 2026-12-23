@@ -45,9 +45,10 @@ class PaperOpenFav {
     this.minFav = 0.55;
     this.limitPad = 0.02;
     this.fillDelayMs = 200;
-    // Variantes apagadas (pedido del usuario del 22/12: OF y OFc pierden fuera de muestra, z −1,6 y −2,2): no
-    // entran más y su balance queda congelado en el resumen. PAPER_OF_OFF='' las vuelve a prender.
-    this.off = new Set(String(env.PAPER_OF_OFF ?? 'OF,OFc').split(',').map(x => x.trim()).filter(Boolean));
+    // Variantes apagadas (pedido del usuario del 22/12: OF y OFc pierden fuera de muestra, z −1,6 y −2,2;
+    // del 23/12: OFd no pasó su control a las 30 llenadas, 23-7, −$11,03, −5,5¢ z −0,73): no entran más y su
+    // balance queda congelado en el resumen. PAPER_OF_OFF='' las vuelve a prender.
+    this.off = new Set(String(env.PAPER_OF_OFF ?? 'OF,OFc,OFd').split(',').map(x => x.trim()).filter(Boolean));
     this.file = file || path.join(env.DATA_DIR || '/data', 'paper-of.json');
     this.now = () => Date.now();
     this.pending = new Map(); // start → [{ id, side, price, size, lab }]
