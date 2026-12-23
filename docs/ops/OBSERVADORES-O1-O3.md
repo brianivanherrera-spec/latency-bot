@@ -155,5 +155,5 @@ cuáles apagar; vacío las prende todas.
 ## OFd: control a las 30 llenadas (23/12, 11:49 ARG)
 
 **No pasa.** 30 llenadas de 38 intentos, 23-7, −$11,03, −5,5¢ por acción, z −0,73 (pedía ganancia y z ≥ 2). Gana el 77 % de las veces,
-pero paga en promedio más que eso. Decisión del usuario del 23/12: apagarla. Se apaga en el deploy de las ~17:19 ARG (6 h después del
-anterior); lo que haga hasta entonces no cuenta. Queda prendida solo OFb.
+pero paga en promedio más que eso. Decisión del usuario del 23/12: apagarla. Apagada en el deploy e1946c4 (23/12, 17:20 ARG); lo que hizo entre
+el control y ese deploy no cuenta. `PAPER_OF_OFF` por defecto: `OF,OFc,OFd`. Queda prendida solo OFb.
