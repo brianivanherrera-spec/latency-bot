@@ -41,5 +41,6 @@
 {"ts": "2026-12-22T19:34:08.460Z", "mkt": "Dec 22, 2:30PM-2:35PM ET", "side": "UP", "sl": 52, "ask": 0.65, "fair": 0.781, "edge": 11.5, "trend": 8, "paid200": 0.66, "pnl200": 1.94, "win": true, "skips": ["F2", "F3", "F123", "F4"]},
 {"ts": "2026-12-23T08:04:23.112Z", "mkt": "Dec 23, 3:00AM-3:05AM ET", "side": "UP", "sl": 37, "ask": 0.36, "fair": 0.469, "edge": 9.2, "trend": -8, "paid200": 0.37, "pnl200": -4.25, "win": false, "skips": ["F4"]},
 {"ts": "2026-12-23T14:03:46.547Z", "mkt": "Dec 23, 9:00AM-9:05AM ET", "side": "UP", "sl": 74, "ask": 0.39, "fair": 0.49, "edge": 8.3, "trend": -17, "paid200": 0.4, "pnl200": 6.41, "win": true, "skips": ["F1", "F123", "F4"]},
-{"ts": "2026-12-24T23:53:53.271Z", "mkt": "Dec 24, 6:50PM-6:55PM ET", "side": "UP", "sl": 67, "ask": 0.53, "fair": 0.635, "edge": 8.7, "trend": 7, "paid200": 0.54, "pnl200": 3.54, "win": true, "skips": ["F1", "F2", "F123", "F4"]}
+{"ts": "2026-12-24T23:53:53.271Z", "mkt": "Dec 24, 6:50PM-6:55PM ET", "side": "UP", "sl": 67, "ask": 0.53, "fair": 0.635, "edge": 8.7, "trend": 7, "paid200": 0.54, "pnl200": 3.54, "win": true, "skips": ["F1", "F2", "F123", "F4"]},
+{"ts": "2026-12-25T08:38:05.454Z", "mkt": "Dec 25, 3:35AM-3:40AM ET", "side": "UP", "sl": 115, "ask": 0.53, "fair": 0.64, "edge": 9.2, "trend": 3, "paid200": 0.54, "pnl200": 3.54, "win": true, "skips": ["F2", "F123", "F4"]}
 ]
