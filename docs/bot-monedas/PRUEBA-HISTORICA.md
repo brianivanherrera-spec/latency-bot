@@ -34,6 +34,29 @@ junio de 2026 (terminan en B: NVDAB, TSLAB, SNDKB…), porque no son monedas.
 Si falla uno, no se construye. Las variantes (7, 14, 28 y 60 días; 3 y 10 lugares; sin exigir que hayan subido) se informan solo para ver si el
 resultado depende de un número suelto: **no se usan para elegir otra regla**.
 
-## Resultado
+## Resultado (28/12/2026): NO PASA, no se construye
 
-Pendiente.
+584 monedas en total (327 elegibles por día en la mediana), 2.525 días, 0,83 operaciones por día, 81 % del tiempo invertido.
+
+| | 2020-2023 | 2024 a jun 2025 | jul 2025 a nov 2026 | Total | Mayor caída |
+|---|---|---|---|---|---|
+| **Regla** | +40 %/año | −38 %/año | −42 %/año | **−2 %/año** (Sharpe 0,40) | 97 % |
+| Tener BTC | +56 %/año | +86 %/año | −34 %/año | +36 %/año (Sharpe 0,82) | 77 % |
+| Las 20 en partes iguales | +33 %/año | −13 %/año | −45 %/año | +1 %/año (Sharpe 0,45) | 92 % |
+
+US$ 1.000 de enero de 2020 terminan en US$ 865 con la regla y en US$ 8.341 teniendo BTC. Desde julio de 2025: US$ 463 contra US$ 560.
+
+| Criterio | ¿Cumple? |
+|---|---|
+| 1. Gana en total y en el final | No (−2 % y −42 % por año) |
+| 2. Mejor Sharpe que las dos referencias | No (en total es peor que las dos; en el final es mejor, pero negativo) |
+| 3. Alfa con t ≥ 2 en total y positivo en el final | No (t 0,6; final −11 %/año, t −0,3) |
+| 4. Menor caída que BTC | No (97 % contra 77 %) |
+| 5. Alfa total positivo con doble costo y con un día de atraso | Sí (+3 % y +9 % por año, los dos cerca de cero) |
+
+- **Variantes (informativas):** en total 4 de 7 ganan (+4, +10, +14 y +15 % por año), todas menos que tener BTC (+36 %) y con caídas de 88 % o más.
+  En el período final pierden las 7 (entre −15 y −63 % por año). No se elige ninguna.
+- **Control con otro programa** (5 más fuertes, rebalanceo diario): +10 %/año neto en total, −55 % y −29 % en los dos últimos períodos. Mismo sentido.
+- **Lectura:** elegir las más fuertes agregó algo hasta 2023 (en total, 5 al azar dan −11 %/año sin costos). Desde 2024 ninguna versión gana.
+
+Código: `docs/bot-monedas/codigo/`.
