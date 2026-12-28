@@ -50,5 +50,7 @@
 {"ts": "2026-12-27T00:18:43.150Z", "mkt": "Dec 26, 7:15PM-7:20PM ET", "side": "DOWN", "sl": 77, "ask": 0.44, "fair": 0.643, "edge": 18.5, "trend": 7, "paid200": 0.45, "pnl200": -3.74, "win": false, "skips": ["F1", "F2", "F3", "F123"]},
 {"ts": "2026-12-27T00:48:28.338Z", "mkt": "Dec 26, 7:45PM-7:50PM ET", "side": "DOWN", "sl": 92, "ask": 0.63, "fair": 0.757, "edge": 11.0, "trend": 14, "paid200": 0.64, "pnl200": 2.06, "win": true, "skips": ["F2", "F3", "F123", "F4"]},
 {"ts": "2026-12-27T01:13:25.550Z", "mkt": "Dec 26, 8:10PM-8:15PM ET", "side": "DOWN", "sl": 95, "ask": 0.51, "fair": 0.632, "edge": 10.4, "trend": 8, "paid200": 0.52, "pnl200": 3.7, "win": true, "skips": ["F2", "F3", "F123", "F4"]},
-{"ts": "2026-12-27T07:08:55.239Z", "mkt": "Dec 27, 2:05AM-2:10AM ET", "side": "DOWN", "sl": 65, "ask": 0.65, "fair": 0.751, "edge": 8.5, "trend": 1, "paid200": 0.66, "pnl200": 2.27, "win": true, "skips": ["F1", "F3", "F123"]}
+{"ts": "2026-12-27T07:08:55.239Z", "mkt": "Dec 27, 2:05AM-2:10AM ET", "side": "DOWN", "sl": 65, "ask": 0.65, "fair": 0.751, "edge": 8.5, "trend": 1, "paid200": 0.66, "pnl200": 2.27, "win": true, "skips": ["F1", "F3", "F123"]},
+{"ts": "2026-12-28T08:09:02.879Z", "mkt": "Dec 28, 3:05AM-3:10AM ET", "side": "DOWN", "sl": 58, "ask": 0.58, "fair": 0.68, "edge": 8.2, "trend": 20, "paid200": 0.59, "pnl200": -4.26, "win": false, "skips": ["F2", "F123", "F4"]},
+{"ts": "2026-12-28T10:13:29.513Z", "mkt": "Dec 28, 5:10AM-5:15AM ET", "side": "DOWN", "sl": 91, "ask": 0.42, "fair": 0.52, "edge": 8.2, "trend": 10, "paid200": 0.43, "pnl200": -4.47, "win": false, "skips": ["F2", "F3", "F123", "F4"]}
 ]
