@@ -130,7 +130,11 @@ B parte del precio de Polymarket y le suma lo que se movió el modelo. MP **no s
 tal cual supera al ask en **≥ 8 pts netos de comisión** (`overrides: { fair: 'model', snapS: 30 }`). Mira solo **a los 120, 90, 60
 y 30 s** antes del cierre (una muestra por marca, hasta 2 s después), porque así se eligió la regla. Lo demás es igual a B: ask
 $0.30-$0.70, $5, un intento por mercado, límite justo, guarda REST, fill a +400 ms y cuenta con el libro REST a +200 ms. Cuenta
-propia (`paper-mp.json`, línea `[PAPER-MP]`), no toca a B. `PAPER_MP=off` la apaga.
+propia (`paper-mp.json`, línea `[PAPER-MP]`), no toca a B.
+
+**APAGADA el 28/12 (pedido del usuario).** Llegó a las 100 operaciones el 27/12 10:06 ARG y no pasó su control: REST +200 ms −$59,99,
+42-58, −5,9¢/acc, z −1,23 (pedía EV > 0 y z ≥ 2). Desde el 28/12 está apagada por defecto en el código; `PAPER_MP=on` la vuelve a
+prender con su mismo saldo.
 
 **De dónde sale:** fotos cada 30 s de los mercados desde NEX, con precios del WS (no llenados reales) y sin libros congelados. Con los
 que se eligió (14/12 al 21/12 10:05 ARG): n=80, +8,8¢/acc, z 1,64. Posteriores (21/12 10:10 al 22/12 16:20 ARG): n=19, +14,6¢, z 1,26.

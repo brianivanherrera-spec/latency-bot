@@ -31,13 +31,15 @@ const smp = (T, p, src = 1) => ({ T, yesBid: 0.44, yesAsk: 0.45, noAsk: 0.56, p,
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mp-'));
   const mk = extra => createVariants({ polyWs, env: { ...env, DATA_DIR: dir, ...extra }, fetchFn });
-  const mp = mk().find(v => v.name === 'MP');
+  const mp = mk({ PAPER_MP: 'on' }).find(v => v.name === 'MP');
   assert.ok(mp && mp.tag === 'PAPER-MP' && mp.bookSource === 'ws');
   assert.ok(mp.stateFile.endsWith('paper-mp.json') && mp.attFile.endsWith('paper-mp-attempts.jsonl'), 'archivos propios');
   const c = mp.cfg;
   assert.deepStrictEqual([c.fair, c.snapS, c.edge, c.lo, c.hi, c.tMax, c.tMin, c.stake, c.minModelP], ['model', 30, 0.08, 0.30, 0.70, 120, 30, 5, 0]);
   assert.ok(/precio justo = modelo: ventaja ≥ 8 pts/.test(mp.describe()) && /120-30 s restantes \(mira solo a los 120, 90, 60, 30 s\)/.test(mp.describe()), mp.describe());
-  assert.ok(!mk({ PAPER_MP: 'off' }).some(v => v.name === 'MP') && mk({ PAPER_MP: 'off' }).length === 4, 'PAPER_MP=off apaga solo a MP');
+  // Apagado por defecto desde el 28/12 (no pasó su control a las 100); solo PAPER_MP=on lo prende
+  for (const extra of [{}, { PAPER_MP: 'off' }, { PAPER_MP: '' }]) assert.deepStrictEqual(mk(extra).map(v => v.name), ['O1', 'O3', 'BR', 'B25'], 'sin PAPER_MP=on, MP apagado y los demás siguen');
+  assert.strictEqual(mk({ PAPER_MP: 'on' }).length, 5, 'PAPER_MP=on lo vuelve a prender');
 
   // Fuera de las marcas no mira, aunque haya ventaja; en la marca entra con la p del modelo
   const a = mkt('a');
