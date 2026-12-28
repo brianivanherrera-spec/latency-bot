@@ -16,6 +16,9 @@ ningún resultado.** Es solo una prueba: no hay bot, no hay plata real.
 - **Cuándo:** una decisión por día con el cierre de las 00:00 UTC; se opera a la apertura siguiente.
 - **Costo:** 0,15 % por compra y 0,15 % por venta (comisión 0,10 % + 0,05 % de diferencia de precio). Sin apalancamiento y sin ventas en corto.
 
+**Aclaración agregada al revisar los datos, todavía sin ver resultados:** también quedan afuera las acciones tokenizadas que Binance listó desde
+junio de 2026 (terminan en B: NVDAB, TSLAB, SNDKB…), porque no son monedas.
+
 ## Períodos
 
 2020-2023 · 2024 a junio de 2025 · julio de 2025 a noviembre de 2026 (el final).
